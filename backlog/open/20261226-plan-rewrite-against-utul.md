@@ -2,17 +2,15 @@
 
 ## Goal
 
-`utu` edits documents in the `utul` 0.1 format instead of its own plain-text
-canvas: the crate depends on `utul`, reads a document with
-`Document::parse`, shows a `rendering` drawn by `Library::draw(rendering,
-tick)` as `Frame`, edits the `pixels` of a `sprite` as `⬛`/`⬜`, writes the
-document back with `DisplayJson`, and exports a frame to PNG with `--export`.
-The old plain-text canvas format, and the character-to-color palette it used,
-are gone. `README.md` describes the utul format and no longer the old one.
+The old plain-text canvas implementation is gone and the crate is built up
+again around `utul` 0.1: `Cargo.toml` and `src/` hold only what the rewrite
+needs, the subcommands and the module layout are decided in RFCs, the
+`doodles.md` artwork is converted to the utul format, and the subcommands are
+implemented one by one.
 
 The file format is `../utul` (utul 0.1, `SPEC.md`) and is the single source of
-truth for it; the current UI and `../baya` are only a loose reference for the
-UI side.
+truth for it; the old UI and `../baya` are only a loose reference for the UI
+side. The coding conventions are `../skills/sile-rust/`.
 
 ## Steps
 
@@ -21,58 +19,42 @@ UI side.
       both. utul is still under development: a change utul should make that
       the work here runs into is filed with `nokori feedback ../utul`, and the
       step waits on it rather than patching around it.
-- [ ] Replace the text buffer model in `src/editor.rs`/`src/buffer.rs` with a
-      utul document: an open file is a `Document`, the editing target is a
-      `sprite` of it, and the cells are that sprite's `pixels`
-      (`⬛`/`⬜`). Editing moves the cursor and toggles or paints a cell.
-- [ ] Load a file by `Document::parse` and resolve `@path` references into a
-      `Library`; a parse or check failure is shown in the message line rather
-      than ending the program.
-- [ ] Wait for utul to let a `Document` be changed — a `replace_item` or a
-      mutable item lookup, filed as
-      `../utul/backlog/open/20261226-feedback-120642.md` — then save the edited
-      `sprite` back into the document with `DisplayJson`; the saved file
-      parses again to the same sprite. (Comments and formatting are not kept;
-      recorded in Notes.) If utul declines, the step is decided against and
-      the reason is recorded at the close.
-- [ ] Draw the preview from `Library::draw(rendering, tick)` as `Frame`
-      cells, with half-block `▄` (foreground below, background above) as
-      `baya_view` does; the rendering and tick are selectable.
-- [ ] Rebuild the widgets on the new model: the cell view (cursor, scroll,
-      marker, clipboard kept as cell positions), the status line (file,
-      sprite, cursor, rendering), the message line, the legend, and the
-      keybindings for the two-value cells.
-- [ ] Add `--export PATH` (`Frame` to `nopng`, with `--rendering` and `--tick`
-      options) and `--rendering` for the preview.
-- [ ] Rewrite the unit tests, `tests/e2e/mod.rs`-based e2e tests (start, show
-      the canvas, edit a cell, save, quit) and `tests/keybinding.rs` for the
-      new model.
-- [ ] Rewrite `README.md` for the utul format and remove the old canvas-only
-      material (`canvas-32.md`, `doodles.md` if no longer used).
-- [ ] Record what is left for later as backlog items (keeping comments and
-      formatting on save, choosing one `sprite` among several, how the
-      `rendering` is chosen in the UI).
+- [ ] Clean out `Cargo.toml` and `src/`: drop the old canvas editor code
+      (buffer, editor, app, widgets, keybindings, config, and the rest) so
+      that `src/` is close to empty, and keep only what the rewrite starts
+      from. The crate still builds at the end of the step.
+- [ ] Write an RFC for the `utu` subcommand set — what commands exist, what
+      each takes and does, and how they fit the utul format — and settle it
+      with the user.
+- [ ] Write an RFC for the `utu` module layout — which modules `src/` holds
+      and what each owns — following the sile-rust flat layout, and settle it
+      with the user.
+- [ ] Convert `doodles.md` (the old canvas artwork) to a utul document.
+- [ ] Implement each subcommand in turn, as the subcommand RFC lays them
+      out, one step per subcommand.
 
 ## Notes
 
+- The steps above stop before the editor: the subcommand set and the module
+  layout come first, as RFCs to agree on, then the artwork, then the
+  implementations.
 - utul is `#![no_std]`; that does not stop a std crate from using it.
 - utul is taken from crates.io and is still under development, so the work
   is against the published version and not against `../utul`'s `main`. A gap
   found in utul is filed with `nokori feedback ../utul`, in utul's own
-  backlog, and the step it blocks waits on it. The first one is already
-  filed: `../utul/backlog/open/20261226-feedback-120642.md` (no way to put a
-  changed item back into a `Document`), which blocks the save step.
+  backlog, and the step it blocks waits on it. One is already filed:
+  `../utul/backlog/open/20261226-feedback-120642.md` (no way to put a changed
+  item back into a `Document`), which the save side of the editor will need.
 - `Library::draw` needs every `@path` document in the library first, or it
   returns `Missing`; load the referenced documents before drawing.
-- `DisplayJson` rewrites the whole document, so the original formatting is
-  lost; the save step accepts that for now.
-- Which `sprite` is edited when a file has several is not decided: the first
-  `sprite` is the default, and the choice in the UI is a later item.
-- `config.palette` and the `bg_char`/`fg_chars` filters in the old text view
-  are not needed: the cells are two-valued and the colours come from the
-  utul palettes.
-- If the plan is too big, the e2e test step and the export step are the ones
-  to cut; the rest is what makes the file format the utul one.
+- Left over from the earlier draft, not agreed yet and subject to the two
+  RFCs:
+  - editing the pixels of a `sprite` (`⬛`/`⬜`) in a `Document`;
+  - `Library::draw(rendering, tick)` → `Frame` shown as half-block `▄`;
+  - `--export PATH` (`Frame` → `nopng`), `--rendering`, `--tick`;
+  - saving with `DisplayJson` (comments and formatting are not kept).
+- If the plan is too big, the last step is the one to cut: the rewrite is
+  still the subcommand RFC, the module RFC, and the artwork conversion.
 
 ## Outcome
 
