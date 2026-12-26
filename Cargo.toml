@@ -2,10 +2,8 @@
 name = "utu"
 version = "0.0.1"
 edition = "2024"
-authors = ["Takeru Ohta <phjgt308@gmail.com>"]
 license = "MIT"
 description = "TUI pixel art editor using plain text files"
-homepage = "https://github.com/sile/utu"
 repository = "https://github.com/sile/utu"
 readme = "README.md"
 
