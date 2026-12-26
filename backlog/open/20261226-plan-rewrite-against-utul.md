@@ -29,13 +29,18 @@ side. The coding conventions are `../skills/sile-rust/`.
       each takes and does, and how they fit the utul format — and settle it
       with the user. The four commands built first are settled: `spec`,
       `check`, `view`, `export`, in that order; `edit` and the rest are
-      deferred in the RFC.
+      deferred in the RFC. The RFC's open questions on `export` (its name
+      and what a multi-tick picture becomes) are settled just before
+      `export` is implemented.
 - [ ] Write an RFC for the `utu` module layout — which modules `src/` holds
       and what each owns — following the sile-rust flat layout, and settle it
       with the user.
 - [ ] Convert `doodles.md` (the old canvas artwork) to a utul document.
 - [ ] Implement each subcommand in turn, as the subcommand RFC lays them
-      out, one step per subcommand.
+      out, one step per subcommand. The order is `spec`, `check`, `view`,
+      `export`. `export`'s details (what a multi-tick picture becomes, and
+      whether the command is called `export` or `png`) are settled just
+      before `export` is implemented, not now.
 
 ## Notes
 
