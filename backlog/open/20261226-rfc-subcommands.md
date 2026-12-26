@@ -36,9 +36,10 @@ whether it is present, so `main` asks for each candidate command in turn and
 runs the one that matched. Every command shares `--version` and `--help`.
 
 `src/main.rs` parses arguments and hands work to the library. A command that
-needs the terminal (`edit`, `view`) keeps its terminal edge in the crate
-the same way the old `main.rs` did: the Sans I/O core in the library, the
-`tuinix` calls and the poll loop in the binary.
+needs the terminal (`edit`) keeps its terminal edge in the crate the same
+way the old `main.rs` did: the Sans I/O core in the library, the `tuinix`
+calls and the poll loop in the binary. `view` is not one of them: it prints
+to stdout and never touches the terminal state.
 
 ### The four commands built first, in order
 
@@ -54,17 +55,21 @@ then gives a way to look at a rendering; `export` uses the same drawing as
    reading the documents they name, and runs `Document::check`. Prints the
    error (`DocumentError`'s `Display`) and exits non-zero on failure, silent
    on success. Needs no terminal and no rendering.
-3. `utu view <FILE> [--rendering NAME] [--tick N]` — Draws the rendering
-   (`main` by default) with `Library::draw(rendering, tick)` and shows the
-   resulting `Frame` in the terminal. `--rendering` picks a rendering other
-   than `main`; `--tick` picks a tick (default 0); a tick past the picture's
-   length is an error rather than wrapped. How pixels are written: half-block
-   `▄` (two rows per cell) is the default; a full-block style is a possible
-   flag, as `baya_view` has.
+3. `utu view <FILE> [--rendering NAME] [--tick N]` — Draws one frame of the
+   rendering and prints it to stdout; see *`view`* below for its settled
+   behaviour.
 4. `utu export <FILE> [--rendering NAME] [--tick N] [--out PATH]` — Draws
    one frame and writes it as a PNG through `nopng`. What happens with a
    multi-tick picture is still open: one frame per tick, an animated PNG, or
    one frame only. The option name (`export` vs `png`) is also open.
+
+### `view`
+
+Settled in its own RFC: [20261226-rfc-view](20261226-rfc-view.md). `view` is
+a one-shot command that draws one frame and prints it to stdout, not a
+full-screen viewer like `baya_view`. It resolves `--rendering` (default `main`)
+and `--tick` (default `0`, a tick past the end is an error) the way `export`
+does, through `frame.rs`, then prints the frame in `text.rs`.
 
 ### Deferred: the editor, and other candidates
 
@@ -109,7 +114,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
 |---|---|
 | `spec` | `utul::SPEC` |
 | `check` | `Document::parse`, `Library::add`, `Library::update`, `Document::check` |
-| `view` | `Library::draw`, `Frame`, `Ticks` |
+| `view` | `Library::get_rendering`, `Library::draw`, `Frame`, `Ticks` |
 | `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
 | `edit` (deferred) | same as `view`, plus `DisplayJson` and the `Document` mutation |
 | `list` | `Document::items`, `Item::kind` |
