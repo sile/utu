@@ -10,4 +10,5 @@ include = ["/Cargo.toml", "/LICENSE*", "/README.md", "/src/**/*.rs", "/tests/**/
 
 [dependencies]
 noargs = "0.4.1"
+nojson = "0.3.17"
 utul = "0.0.1"

@@ -39,7 +39,7 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [x] Implement `utu spec`: `noargs::cmd("spec")` and print `utul::SPEC`.
       The handler takes `RawArgs` by value and calls `finish` itself, so
       `utu spec --help` shows that command's help (the shape `nokori` uses).
-- [ ] Implement `utu check <FILE>`: load the document and its `@path`
+- [x] Implement `utu check <FILE>`: load the document and its `@path`
       documents (`load.rs`), run `Document::check`, print the error and exit
       non-zero on failure, silent on success.
 - [ ] Implement `utu view <FILE> [--rendering NAME] [--tick N]`: draw the

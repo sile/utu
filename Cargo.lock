@@ -19,6 +19,7 @@ name = "utu"
 version = "0.0.1"
 dependencies = [
  "noargs",
+ "nojson",
  "utul",
 ]
 

@@ -23,6 +23,13 @@ fn main() -> noargs::Result<()> {
     {
         return run_spec(args);
     }
+    if noargs::cmd("check")
+        .doc("Check that a document and the documents it names are valid")
+        .take(&mut args)
+        .is_present()
+    {
+        return run_check(args);
+    }
 
     if let Some(help) = args.finish()? {
         print!("{help}");
@@ -37,5 +44,23 @@ fn run_spec(args: noargs::RawArgs) -> noargs::Result<()> {
     }
 
     print!("{}", utul::SPEC);
+    Ok(())
+}
+
+fn run_check(mut args: noargs::RawArgs) -> noargs::Result<()> {
+    let file: String = noargs::arg("<FILE>")
+        .doc("Document to check")
+        .example("main.json")
+        .take(&mut args)
+        .then(|a| a.value().parse())?;
+
+    if let Some(help) = args.finish()? {
+        print!("{help}");
+        return Ok(());
+    }
+
+    let path = utul::DocumentPath::new(file)
+        .ok_or("a path must be relative, and must not use `.` or `..`")?;
+    utu::load(&path)?;
     Ok(())
 }
