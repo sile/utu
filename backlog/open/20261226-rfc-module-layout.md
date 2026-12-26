@@ -46,9 +46,9 @@ that is not on the list is not added without changing this RFC.
 |---|---|
 | `lib.rs` | Module declarations and `pub use` of the public surface; nothing else. |
 | `load.rs` | Reading a document and the `@path` documents it references into a `Library`, and checking the result. |
-| `render.rs` | Turning a `Library` plus a rendering name and a tick into a `Frame`. |
-| `frame_text.rs` | Writing a `Frame` as text for a terminal: half-block `▄` rows, two pixels per cell. |
-| `frame_png.rs` | Encoding a `Frame` as a PNG through `nopng`. |
+| `render.rs` | Turning a `Library` plus a rendering name and a tick into an `utul::Frame`. |
+| `frame_text.rs` | Writing an `utul::Frame` as text for a terminal: half-block `▄` rows, two pixels per cell. |
+| `frame_png.rs` | Encoding an `utul::Frame` as a PNG through `nopng`. |
 | `document_write.rs` | The document-writing operations: a minimal new document, and the normalising re-write through `DisplayJson`. |
 
 Those are the modules the subcommand RFC's commands need before the editor.
@@ -80,6 +80,14 @@ so `app.rs`'s crate root (the binary) sets `#![deny(unsafe_code)]` and marks
 the one call with `#[expect(unsafe_code, reason = ...)]`. The library keeps
 `#![forbid(unsafe_code)]`; `tuinix::Frame` is a plain cell value and needs no
 `unsafe`.
+
+Two frame types meet here and are kept apart: `utul::Frame` is the drawn
+picture (a grid of `utul::Rgba` pixels, what `render.rs`, `frame_text.rs`
+and `frame_png.rs` take), and `tuinix::Frame` is the screen (a grid of
+cells, what the editor's renderers paint into and `app.rs` writes out). The
+editor's renderers convert an `utul::Frame` into `tuinix::Frame` cells when
+they draw a document's picture; the one-shot commands never build a
+tuinix frame.
 
 ### `load.rs`
 
@@ -134,9 +142,12 @@ an error and never clamped.
 pub fn to_text(frame: &utul::Frame) -> String;
 ```
 
-A pure function over a `Frame`, so `view` and `draw` both print through it
-and neither contains terminal code. The full-block style, if it survives in
-the subcommand RFC, is a second function or a parameter here.
+A pure function over an `utul::Frame` (a grid of `utul::Rgba` pixels), not a
+`tuinix::Frame`: `view` and `draw` print the drawn pixels and never build a
+tuinix frame, so their output does not depend on a terminal's cell model.
+`view` and `draw` both print through it and neither contains terminal code.
+The full-block style, if it survives in the subcommand RFC, is a second
+function or a parameter here.
 
 ### `frame_png.rs`
 
@@ -192,8 +203,8 @@ there without a directory: `main.rs` names commands, the library does not.
 
 **Put the terminal half-block drawing in `render.rs`.** One file would then
 hold both the utul call and the terminal presentation. It mixes a pure
-`Frame` producer with a text formatter that changes independently — the
-`Frame` type comes from utul and moves with it, the half-block style is
+`utul::Frame` producer with a text formatter that changes independently —
+the `Frame` type comes from utul and moves with it, the half-block style is
 utu's own and moves with the terminal — and it puts `frame_text.rs`'s pure
 function tests behind `render.rs`'s utul setup.
 
@@ -223,19 +234,24 @@ moving the edge into the binary's `app.rs`.
 - Does `load.rs` need the `Loaded` wrapper at all, or can it return a
   `utul::Library` plus the root `utul::Document`? Expected answer: the
   wrapper, since `check` needs the root document and the library together.
-- Where does fitting a `Frame` to the terminal size go? Expected answer:
+- Where does fitting an `utul::Frame` to the terminal size go? Expected answer:
   `main.rs`, because it needs the terminal size; if it grows it becomes a
   `frame_text.rs` function taking the size as a parameter.
 - Does `render.rs` look up the rendering name, or the caller? Expected
   answer: `render.rs`, so every command resolves `--rendering` the same
   way.
 - Is `tuinix` a dependency of the library or only of the binary? Expected
-  answer: the library, because the editor's renderers take `tuinix::Frame`
+  answer: the library, because the editor's renderers paint a `tuinix::Frame`
   and live in the library; `tuinix` pulls in `libc` and `unicode-width`,
   which is acceptable for a crate that is mostly an editor.
 - When does an editor UI component move from `app.rs` into the library?
   Expected answer: never: components are written in the library from the
   start, and `app.rs` holds only terminal-edge code.
+- When the editor draws a document's picture into a `tuinix::Frame`, is the
+  `utul::Frame` → half-block cell conversion shared with `frame_text.rs`,
+  or done separately? Expected answer: shared; the per-cell two-pixel
+  computation is one function that both the text output and the editor's
+  cells call, so the two renderings of a picture cannot disagree.
 
 ## Outcome
 
