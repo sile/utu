@@ -19,10 +19,12 @@ side. The coding conventions are `../skills/sile-rust/`.
       both. utul is still under development: a change utul should make that
       the work here runs into is filed with `nokori feedback ../utul`, and the
       step waits on it rather than patching around it.
-- [ ] Clean out `Cargo.toml` and `src/`: drop the old canvas editor code
+- [x] Clean out `Cargo.toml` and `src/`: drop the old canvas editor code
       (buffer, editor, app, widgets, keybindings, config, and the rest) so
       that `src/` is close to empty, and keep only what the rewrite starts
-      from. The crate still builds at the end of the step.
+      from. `src/` keeps only `lib.rs` and `main.rs`; the `.github` CI
+      workflows are brought to the sile-rust layout. The crate still builds
+      at the end of the step.
 - [ ] Write an RFC for the `utu` subcommand set — what commands exist, what
       each takes and does, and how they fit the utul format — and settle it
       with the user.
