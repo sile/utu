@@ -16,10 +16,10 @@ UI side.
 
 ## Steps
 
-- [ ] Add `utul = "0.0.1"` to `Cargo.toml` from crates.io, plus `nojson` if
+- [x] Add `utul = "0.0.1"` to `Cargo.toml` from crates.io, plus `nojson` if
       the error type of `Document::parse` needs it; the crate builds with
       both. utul is still under development: a change utul should make that
-      the work here runs into is filed in this repository's backlog, and the
+      the work here runs into is filed with `nokori feedback ../utul`, and the
       step waits on it rather than patching around it.
 - [ ] Replace the text buffer model in `src/editor.rs`/`src/buffer.rs` with a
       utul document: an open file is a `Document`, the editing target is a
