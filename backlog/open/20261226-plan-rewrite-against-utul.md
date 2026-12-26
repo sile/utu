@@ -36,11 +36,20 @@ side. The coding conventions are `../skills/sile-rust/`.
       and what each owns — following the sile-rust flat layout, and settle it
       with the user.
 - [ ] Convert `doodles.md` (the old canvas artwork) to a utul document.
-- [ ] Implement each subcommand in turn, as the subcommand RFC lays them
-      out, one step per subcommand. The order is `spec`, `check`, `view`,
-      `export`. `export`'s details (what a multi-tick picture becomes, and
-      whether the command is called `export` or `png`) are settled just
-      before `export` is implemented, not now.
+- [x] Implement `utu spec`: `noargs::cmd("spec")` and print `utul::SPEC`.
+      The handler takes `RawArgs` by value and calls `finish` itself, so
+      `utu spec --help` shows that command's help (the shape `nokori` uses).
+- [ ] Implement `utu check <FILE>`: load the document and its `@path`
+      documents (`load.rs`), run `Document::check`, print the error and exit
+      non-zero on failure, silent on success.
+- [ ] Implement `utu view <FILE> [--rendering NAME] [--tick N]`: draw the
+      rendering (`frame.rs`) and show the `utul::Frame` in the terminal
+      (`text.rs`).
+- [ ] Settle `export`'s details (what a multi-tick picture becomes, and
+      whether the command is called `export` or `png`), just before it is
+      implemented.
+- [ ] Implement `utu export <FILE> [--rendering NAME] [--tick N] [--out PATH]`:
+      draw the rendering and write it as a PNG (`png.rs`).
 
 ## Notes
 
