@@ -27,7 +27,9 @@ side. The coding conventions are `../skills/sile-rust/`.
       at the end of the step.
 - [ ] Write an RFC for the `utu` subcommand set — what commands exist, what
       each takes and does, and how they fit the utul format — and settle it
-      with the user.
+      with the user. The four commands built first are settled: `spec`,
+      `check`, `view`, `export`, in that order; `edit` and the rest are
+      deferred in the RFC.
 - [ ] Write an RFC for the `utu` module layout — which modules `src/` holds
       and what each owns — following the sile-rust flat layout, and settle it
       with the user.

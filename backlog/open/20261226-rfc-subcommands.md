@@ -4,10 +4,10 @@
 
 `utu` is a single binary taking one subcommand as its first argument, parsed
 with `noargs`. This RFC lists the subcommands under consideration, what each
-of them takes and does, and which `utul` API it leans on. At this point the
-list is deliberately wider than what will be built: each command is a
-candidate, and deciding which of them survive, and in what order they are
-built, is left to a later pass over this RFC.
+of them takes and does, and which `utul` API it leans on. The commands are
+split into the four that are needed first and built in order — `spec`,
+`check`, `view`, `export` — and a set of candidates that are deferred
+(`edit`, and the document-writing and inspection commands).
 
 ## Motivation
 
@@ -40,78 +40,84 @@ needs the terminal (`edit`, `view`) keeps its terminal edge in the crate
 the same way the old `main.rs` did: the Sans I/O core in the library, the
 `tuinix` calls and the poll loop in the binary.
 
-### The candidates
+### The four commands built first, in order
 
-Every entry is a candidate subject to being cut; the ones marked *core* are
-what the format most directly needs, and the ones marked *speculative* are
-the most likely to go.
+These four are needed first and are implemented in the order shown.
+`spec` comes first because it needs nothing but `utul::SPEC`; `check` next
+because `view` and `export` both need a document loaded and checked; `view`
+then gives a way to look at a rendering; `export` uses the same drawing as
+`view` and only changes where the frame goes.
 
-**Document reading and checking**
+1. `utu spec` — Prints `utul::SPEC`, the specification of the format the
+   crate reads, word for word, and exits. No arguments.
+2. `utu check <FILE>` — Reads `<FILE>`, follows its `@path` references by
+   reading the documents they name, and runs `Document::check`. Prints the
+   error (`DocumentError`'s `Display`) and exits non-zero on failure, silent
+   on success. Needs no terminal and no rendering.
+3. `utu view <FILE> [--rendering NAME] [--tick N]` — Draws the rendering
+   (`main` by default) with `Library::draw(rendering, tick)` and shows the
+   resulting `Frame` in the terminal. `--rendering` picks a rendering other
+   than `main`; `--tick` picks a tick (default 0); a tick past the picture's
+   length is an error rather than wrapped. How pixels are written: half-block
+   `▄` (two rows per cell) is the default; a full-block style is a possible
+   flag, as `baya_view` has.
+4. `utu export <FILE> [--rendering NAME] [--tick N] [--out PATH]` — Draws
+   one frame and writes it as a PNG through `nopng`. What happens with a
+   multi-tick picture is still open: one frame per tick, an animated PNG, or
+   one frame only. The option name (`export` vs `png`) is also open.
 
-- `utu check <FILE>` — *core*. Reads `<FILE>`, follows its `@path`
-  references by reading the documents they name, and runs `Document::check`.
-  Prints the error (`DocumentError`'s `Display`) and exits non-zero on
-  failure, silent on success. Needs no terminal and no rendering.
-- `utu list <FILE>` — Reads only `<FILE>` (no `@path` documents) and prints
-  one item per line: its name and its `ItemKind`. `Document::items` and
-  `Item::kind` give this directly.
-- `utu show <FILE> [NAME]` — Prints the written JSON of one item, or of the
-  whole document when `NAME` is omitted. Serialisation goes through
-  `DisplayJson`, so the output is what utul writes.
+### Deferred: the editor, and other candidates
 
-**Drawing and output**
+These are not built now. They are kept here so the RFC stays a record of
+what was considered. `edit` is deferred deliberately: the editor is the
+one command that needs a terminal, a poll loop, and a state machine, so it
+waits until the one-shot commands are done. The rest wait on it or on a
+`Document` mutation that utul does not yet offer.
 
-- `utu view <FILE> [--rendering NAME] [--tick N]` — *core*. Draws the
-  rendering (`main` by default) with `Library::draw(rendering, tick)` and
-  shows the resulting `Frame` in the terminal. `--rendering` picks a
-  rendering other than `main`; `--tick` picks a tick (default 0); a tick
-  past the picture's length is an error rather than wrapped. Candidates for
-  how pixels are written: half-block `▄` (two rows per cell) is the default;
-  a full-block style is a possible flag, as `baya_view` has.
-- `utu draw <FILE> [--rendering NAME] [--tick N]` — *speculative*. The same
-  drawing as `view` but prints one frame to stdout and exits, before
-  anything interactive. May be the same code as `view` with a flag, or may
-  not survive at all.
-- `utu export <FILE> [--rendering NAME] [--tick N] [--out PATH]` — *core*.
-  Draws one frame and writes it as a PNG through `nopng`. What happens with
-  a multi-tick picture is still open: one frame per tick, an animated PNG,
-  or one frame only. The option name (`export` vs `png`) is also open.
-
-**Document writing**
-
-- `utu new <FILE>` — Writes a minimal valid document: the header
+- `utu edit <FILE>` — *deferred*. The interactive editor: a TUI that shows a
+  rendering and edits the document, saving through `DisplayJson`. The only
+  command that needs terminal state and a key loop (`tuinix`, the binary's
+  `app.rs`). Waits until the one-shot commands exist and the save-side
+  `Document` mutation (`../utul/backlog/open/20261226-feedback-120642.md`)
+  is available.
+- `utu fmt <FILE>` — *deferred*. Reads the document and writes it back
+  through `DisplayJson`, normalising shape. Comments and formatting do not
+  survive: utul is plain JSON, and `Document` holds no comments. Whether
+  `fmt` rewrites in place or prints to stdout is open.
+- `utu new <FILE>` — *deferred*. Writes a minimal valid document: the header
   `{"utul": "<FORMAT_VERSION>"}` and nothing else. Refuses to overwrite an
   existing file.
-- `utu fmt <FILE>` — *core*. Reads the document and writes it back through
-  `DisplayJson`, normalising shape. Comments and formatting do not survive:
-  utul is plain JSON, and `Document` holds no comments. Whether `fmt`
-  rewrites in place or prints to stdout is open.
-- `utu add <FILE> <ITEM>` — *speculative*. Appends one item. Its argument
-  form is undecided: a full JSON object, or `--type` plus fields. Needs the
+- `utu list <FILE>` — *deferred*. Reads only `<FILE>` (no `@path`
+  documents) and prints one item per line: its name and its `ItemKind`.
+  `Document::items` and `Item::kind` give this directly.
+- `utu show <FILE> [NAME]` — *deferred*. Prints the written JSON of one item,
+  or of the whole document when `NAME` is omitted. Serialisation goes through
+  `DisplayJson`, so the output is what utul writes.
+- `utu draw <FILE> [--rendering NAME] [--tick N]` — *deferred*. The same
+  drawing as `view` but prints one frame to stdout and exits. May be the
+  same code as `view` with a flag, or may not survive at all.
+- `utu add <FILE> <ITEM>` — *deferred*. Appends one item. Its argument form
+  is undecided: a full JSON object, or `--type` plus fields. Needs the
   `Document` mutation that `../utul/backlog/open/20261226-feedback-120642.md`
   asks for.
-- `utu remove <FILE> <NAME>` — *speculative*. The reverse of `add`; also
-  waits on the same `Document` mutation item.
-
-**The language itself**
-
-- `utu spec` — *core*. Prints `utul::SPEC`, the specification of the format
-  the crate reads, word for word, and exits. No arguments.
+- `utu remove <FILE> <NAME>` — *deferred*. The reverse of `add`; also waits
+  on the same `Document` mutation item.
 
 ### What each leans on
 
 | Command | utul API |
 |---|---|
+| `spec` | `utul::SPEC` |
 | `check` | `Document::parse`, `Library::add`, `Library::update`, `Document::check` |
+| `view` | `Library::draw`, `Frame`, `Ticks` |
+| `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
+| `edit` (deferred) | same as `view`, plus `DisplayJson` and the `Document` mutation |
 | `list` | `Document::items`, `Item::kind` |
 | `show` | `Document`, `Item`, `nojson::DisplayJson` |
-| `view` | `Library::draw`, `Frame`, `Ticks` |
 | `draw` | same as `view` |
-| `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
 | `new` | `utul::FORMAT_VERSION` |
 | `fmt` | `Document::parse`, `nojson::DisplayJson` |
 | `add`, `remove` | `Document` mutation (blocked on the utul feedback item) |
-| `spec` | `utul::SPEC` |
 
 ### Loading a `@path` document
 
@@ -156,10 +162,11 @@ it. The name is deferred to the open questions.
 
 ## Open questions
 
-- Which of the speculative commands (`draw`, `add`, `remove`) survive at
-  all? Deciding by use: `add` and `remove` are only worth it once the editor
-  exists and the `Document` mutation is available; `draw` is worth it only
-  if something cannot be done through `view`.
+- When does the deferred editor (`edit`) get built, and which of the other
+  deferred commands (`fmt`, `new`, `list`, `show`, `draw`, `add`, `remove`)
+  survive at all? `add` and `remove` are only worth it once the editor exists
+  and the `Document` mutation is available; `draw` is worth it only if
+  something cannot be done through `view`.
 - What does `export` do with a multi-tick picture: one frame per tick into
   a directory, one animated PNG, or one frame at `--tick` (default 0) and
   nothing more? The answer depends on whether `nopng` is brought in as a
