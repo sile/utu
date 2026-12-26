@@ -13,6 +13,7 @@ noargs = "0.4.1"
 nopng = "0.1.1"
 tuinix = "0.7.3"
 unicode-width = "0.2.1"
+utul = "0.0.1"
 
 [dev-dependencies]
 termnix = "0.5"
