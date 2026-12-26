@@ -46,10 +46,10 @@ that is not on the list is not added without changing this RFC.
 |---|---|
 | `lib.rs` | Module declarations and `pub use` of the public surface; nothing else. |
 | `load.rs` | Reading a document and the `@path` documents it references into a `Library`, and checking the result. |
-| `render.rs` | Turning a `Library` plus a rendering name and a tick into an `utul::Frame`. |
-| `frame_text.rs` | Writing an `utul::Frame` as text for a terminal: half-block `▄` rows, two pixels per cell. |
-| `frame_png.rs` | Encoding an `utul::Frame` as a PNG through `nopng`. |
-| `document_write.rs` | The document-writing operations: a minimal new document, and the normalising re-write through `DisplayJson`. |
+| `frame.rs` | Turning a `Library`, a rendering name and a tick into an `utul::Frame`. |
+| `text.rs` | Writing an `utul::Frame` as text for a terminal: half-block `▄` rows, two pixels per cell. |
+| `png.rs` | Encoding an `utul::Frame` as a PNG through `nopng`. |
+| `document.rs` | The document-writing operations: a minimal new document, and the normalising re-write through `DisplayJson`. |
 
 Those are the modules the subcommand RFC's commands need before the editor.
 The editor's UI components join this list, flat and one file per subject, as
@@ -82,8 +82,8 @@ the one call with `#[expect(unsafe_code, reason = ...)]`. The library keeps
 `unsafe`.
 
 Two frame types meet here and are kept apart: `utul::Frame` is the drawn
-picture (a grid of `utul::Rgba` pixels, what `render.rs`, `frame_text.rs`
-and `frame_png.rs` take), and `tuinix::Frame` is the screen (a grid of
+picture (a grid of `utul::Rgba` pixels, what `frame.rs`, `text.rs`
+and `png.rs` take), and `tuinix::Frame` is the screen (a grid of
 cells, what the editor's renderers paint into and `app.rs` writes out). The
 editor's renderers convert an `utul::Frame` into `tuinix::Frame` cells when
 they draw a document's picture; the one-shot commands never build a
@@ -118,7 +118,11 @@ line either way.
 the root document and call `Document::parse` directly, since the subcommand
 RFC says they do not follow references.
 
-### `render.rs`
+### `frame.rs`
+
+`frame.rs` is the module that draws a picture: it turns a rendering and a
+tick into an `utul::Frame` (a grid of `utul::Rgba` pixels), the value that
+`text.rs` and `png.rs` both take.
 
 ```rust
 /// Draws `rendering` at `tick`; `None` means the rendering named `main`.
@@ -133,34 +137,45 @@ pub fn draw(
 up with `Library::get_rendering` before `Library::draw`, because `draw`
 takes a `&Rendering` and not a name) and the `DocumentError` that `draw`
 returns, including `TickPastEnd`. A tick past the end is passed through as
-an error and never clamped.
+an error and never clamped. Looking the name up here, and not in each
+caller, is what makes `view`, `draw` and `export` resolve `--rendering` the
+same way.
 
-### `frame_text.rs`
+`draw` is small — a lookup, a call, an error wrap — and `frame.rs` exists
+for the `utul::Frame` subject rather than for its size: the three commands
+that draw all go through this one function, and the one place that knows
+how a rendering name resolves is here.
+
+### `text.rs`
 
 ```rust
 /// Renders `frame` as lines for a terminal, two pixels per cell.
 pub fn to_text(frame: &utul::Frame) -> String;
 ```
 
-A pure function over an `utul::Frame` (a grid of `utul::Rgba` pixels), not a
-`tuinix::Frame`: `view` and `draw` print the drawn pixels and never build a
-tuinix frame, so their output does not depend on a terminal's cell model.
-`view` and `draw` both print through it and neither contains terminal code.
-The full-block style, if it survives in the subcommand RFC, is a second
-function or a parameter here.
+A pure function over an `utul::Frame`, not a `tuinix::Frame`: `view` and
+`draw` print the drawn pixels and never build a tuinix frame, so their
+output does not depend on a terminal's cell model. The full-block style, if
+it survives in the subcommand RFC, is a second function or a parameter of
+`to_text`, and the colour depth, if it is a parameter, is one too. The
+one-cell two-pixel computation `to_text` is built from is a function here
+as well, so the editor drawing a document's picture into a `tuinix::Frame`
+calls the same cell function rather than computing the halves again.
 
-### `frame_png.rs`
+### `png.rs`
 
 ```rust
 /// Encodes `frame` as a PNG.
 pub fn to_png(frame: &utul::Frame) -> Result<Vec<u8>, PngError>;
 ```
 
-Kept separate from the file write so a test can encode a frame and read the
-bytes back without a temporary file. `nopng` is added to `Cargo.toml` when
-this file is written, not before.
+Returns bytes rather than writing a file, so a test can encode a frame and
+read the bytes back without a temporary file. `png.rs` is a file of its own
+because `nopng` is a dependency that `text.rs`, whose output needs no crate
+at all, does not take. `nopng` is added to `Cargo.toml` when this module is
+written, not before.
 
-### `document_write.rs`
+### `document.rs`
 
 ```rust
 /// The text of a minimal valid document, using `utul::FORMAT_VERSION`.
@@ -201,12 +216,13 @@ until a hierarchy is clearly needed, and utu has six small subjects, not
 enough sibling files to make navigation hard. The boundary is also already
 there without a directory: `main.rs` names commands, the library does not.
 
-**Put the terminal half-block drawing in `render.rs`.** One file would then
-hold both the utul call and the terminal presentation. It mixes a pure
-`utul::Frame` producer with a text formatter that changes independently —
-the `Frame` type comes from utul and moves with it, the half-block style is
-utu's own and moves with the terminal — and it puts `frame_text.rs`'s pure
-function tests behind `render.rs`'s utul setup.
+**One file per frame conversion (`render.rs`, `text.rs`, `png.rs`).**
+Each of `draw`, `to_text` and `to_png` is small — a name lookup, a
+half-block loop, an encoder call — and a module of its own holds one
+function. The three share one subject (`utul::Frame`) and one data flow
+(a frame is drawn, then written out), and grouping them in `frame.rs`
+keeps that flow readable in one file. `text.rs` and `png.rs` stay separate
+only because `nopng` is a dependency that `text.rs` does not need.
 
 **Keep the editor's UI components in the binary too.** Renderers, state and
 key bindings would live beside `app.rs` and be named with `crate::app::…`
@@ -227,7 +243,7 @@ moving the edge into the binary's `app.rs`.
 
 ## Open questions
 
-- Does `frame_text.rs` need to know about terminal colour (24-bit, 256-colour,
+- Does `text.rs` need to know about terminal colour (24-bit, 256-colour,
   none)? Expected answer: the style is a parameter to `to_text`, so the
   module stays pure and `main.rs` decides from the environment; if it turns
   out the terminal only ever supports 24-bit, the question disappears.
@@ -236,9 +252,9 @@ moving the edge into the binary's `app.rs`.
   wrapper, since `check` needs the root document and the library together.
 - Where does fitting an `utul::Frame` to the terminal size go? Expected answer:
   `main.rs`, because it needs the terminal size; if it grows it becomes a
-  `frame_text.rs` function taking the size as a parameter.
-- Does `render.rs` look up the rendering name, or the caller? Expected
-  answer: `render.rs`, so every command resolves `--rendering` the same
+  `text.rs` function taking the size as a parameter.
+- Does `frame.rs` look up the rendering name, or the caller? Expected
+  answer: `frame.rs`, so every command resolves `--rendering` the same
   way.
 - Is `tuinix` a dependency of the library or only of the binary? Expected
   answer: the library, because the editor's renderers paint a `tuinix::Frame`
