@@ -24,12 +24,28 @@ pub enum TerminalCellStyle {
 /// With [`TerminalCellStyle::HalfBlock`] an odd number of pixel rows leaves
 /// the last cell's lower half blank. With [`TerminalCellStyle::FullBlock`]
 /// every pixel is two `█` cells side by side.
+///
+/// In the half-block style a half that is transparent is written white
+/// rather than left unstyled: a lower half block `▄` shows the background
+/// on top and the foreground on bottom, so a top-only pixel needs its
+/// foreground set or the terminal's default foreground shows through below
+/// it.
 pub fn to_terminal_frame(frame: &utul::Frame, style: TerminalCellStyle) -> tuinix::Frame {
     match style {
         TerminalCellStyle::HalfBlock => half_block(frame),
         TerminalCellStyle::FullBlock => full_block(frame),
     }
 }
+
+/// The colour a transparent half of a lower half block is written as: white,
+/// the same as a `⬜` pixel, so the lower half is not the terminal's default
+/// foreground (black on a dark theme).
+const WHITE: utul::Rgba = utul::Rgba {
+    r: 255,
+    g: 255,
+    b: 255,
+    a: 255,
+};
 
 /// Converts `frame` in the half-block style.
 fn half_block(frame: &utul::Frame) -> tuinix::Frame {
@@ -44,13 +60,11 @@ fn half_block(frame: &utul::Frame) -> tuinix::Frame {
             if top.is_none() && bottom.is_none() {
                 continue;
             }
-            let mut style = tuinix::Style::new();
-            if let Some(p) = top {
-                style = style.bg_color(tuinix::Color::Rgb(p.r, p.g, p.b));
-            }
-            if let Some(p) = bottom {
-                style = style.fg_color(tuinix::Color::Rgb(p.r, p.g, p.b));
-            }
+            let top = top.unwrap_or(WHITE);
+            let bottom = bottom.unwrap_or(WHITE);
+            let style = tuinix::Style::new()
+                .bg_color(tuinix::Color::Rgb(top.r, top.g, top.b))
+                .fg_color(tuinix::Color::Rgb(bottom.r, bottom.g, bottom.b));
             let ch = tuinix::Char::new('▄', 1, style).expect("▄ is not a control character");
             cells.put_char(tuinix::Position { row, col: x }, ch);
         }

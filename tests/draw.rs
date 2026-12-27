@@ -52,8 +52,12 @@ fn a_still_picture_is_drawn_as_half_block_rows() {
     assert!(output.status.success(), "output: {output:?}");
     let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
     // One row of two cells: the first is black on top and blank below, the
-    // second blank on top and black below.
-    assert_eq!(stdout, "\x1b[0;48;2;0;0;0m▄\x1b[0;38;2;0;0;0m▄\x1b[0m\n");
+    // second blank on top and black below. A blank half is written white so
+    // that the lower half is not the terminal's default foreground.
+    assert_eq!(
+        stdout,
+        "\x1b[0;38;2;255;255;255;48;2;0;0;0m▄\x1b[0;38;2;0;0;0;48;2;255;255;255m▄\x1b[0m\n"
+    );
 }
 
 #[test]
@@ -225,8 +229,10 @@ fn to_terminal_frame_of_a_two_by_two_frame() {
     };
     let mut first = tuinix::Style::new();
     first.bg_color = Some(tuinix::Color::Rgb(0, 0, 0));
+    first.fg_color = Some(tuinix::Color::Rgb(255, 255, 255));
     let mut second = tuinix::Style::new();
     second.fg_color = Some(tuinix::Color::Rgb(0, 0, 0));
+    second.bg_color = Some(tuinix::Color::Rgb(255, 255, 255));
     assert_eq!(at(0, 0).style(), first);
     assert_eq!(at(0, 1).style(), second);
 }
