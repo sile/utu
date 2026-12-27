@@ -96,23 +96,18 @@ the document that writes them, and that `Library::add` wants its references
 in the library first.
 
 ```rust
-/// A document read from disk together with every document it references.
-pub struct Loaded {
-    pub library: utul::Library,
-}
-
-/// Reads `path`, adds it to a library, then follows `missing_external_paths`
+/// Reads `path`, adds it to a library, then follows `external_paths`
 /// until the library is complete or a read fails.
-pub fn load(path: &std::path::Path) -> Result<Loaded, LoadError>;
-
-/// Calls `Document::check` on the root document with the full library.
-pub fn check(loaded: &Loaded) -> Result<(), utul::DocumentError>;
+pub fn load(path: &utul::DocumentPath) -> Result<utul::Library, LoadError>;
 ```
 
 `LoadError` is utu's own enum over its two failures — a file that cannot be
 read and a document that does not parse or does not add to the library —
 because the two come from different error types and the caller prints one
-line either way.
+line either way (`LoadError::{Read, Parse, Document}`). There is no
+`Loaded` wrapper and no separate `check`: `Library::add` runs
+`Document::check` on every document as it adds it, so a library returned by
+`load` has already been checked.
 
 `check`, `draw` and `export` all call `load`. `list` and `show` read only
 the root document and call `Document::parse` directly, since the subcommand
@@ -167,6 +162,14 @@ it survives in the subcommand RFC, is a second function or a parameter of
 one-cell two-pixel computation `to_text` is built from is a function here
 as well, so the editor drawing a document's picture into a `tuinix::Frame`
 calls the same cell function rather than computing the halves again.
+
+### `fmt`
+
+`fmt` is `document.rs`'s `format`: it parses the text and writes the
+`utul::Document` back through `DisplayJson`, so the output is what utul
+writes and nothing is added or dropped. It prints to stdout (see the
+subcommand RFC's `fmt` RFC); the command stays in `main.rs`, since `format`
+takes a document and returns a string.
 
 ### `png.rs`
 

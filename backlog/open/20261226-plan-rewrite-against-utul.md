@@ -35,7 +35,18 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [ ] Write an RFC for the `utu` module layout — which modules `src/` holds
       and what each owns — following the sile-rust flat layout, and settle it
       with the user.
-- [ ] Convert `doodles.md` (the old canvas artwork) to a utul document.
+- [ ] Implement `utu fmt <FILE>`: read the document and write it back
+      through `DisplayJson`, normalising shape. Done before the doodles so
+      the converted files can be normalised and compared with it.
+- [ ] Create `doodles/` and convert `doodles.md` (the old canvas artwork)
+      into it: one utul document per doodle, named by number
+      (`doodles/1.json`, `doodles/2.json`, ...) since a name that says what
+      each picture is would be hard to choose, and converted from the simple
+      ones to the complex, so each file can be checked with `utu check` and
+      drawn with `utu draw` as it is written. The two pictures already in
+      `../baya` are not brought over. Each doodle has its own `rendering`
+      named `main`, with its own palette; `o`, `+` and `.` are three
+      different colours per doodle, and the colour values are chosen here.
 - [x] Implement `utu spec`: `noargs::cmd("spec")` and print `utul::SPEC`.
       The handler takes `RawArgs` by value and calls `finish` itself, so
       `utu spec --help` shows that command's help (the shape `nokori` uses).
