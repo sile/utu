@@ -6,8 +6,8 @@
 with `noargs`. This RFC lists the subcommands under consideration, what each
 of them takes and does, and which `utul` API it leans on. The commands are
 split into the four that are needed first and built in order — `spec`,
-`check`, `view`, `export` — and a set of candidates that are deferred
-(`edit`, and the document-writing and inspection commands).
+`check`, `draw`, `export` — and a set of candidates that are deferred
+(`view`, `edit`, and the document-writing and inspection commands).
 
 ## Motivation
 
@@ -18,7 +18,7 @@ with an `utul` dependency and nothing built on it.
 An editor alone is not the whole of what an `utul` document needs. The
 author needs to know whether a document is valid before opening it
 (`check`), to normalise one whose whitespace drifted (`fmt`), to look at a
-rendering without entering a full-screen editor (`view`), to get a frame out
+rendering without entering a full-screen editor (`draw`), to get a frame out
 as a file for other tools (`export`), and to read the language's rules
 (`spec`). None of those is a mode of the editor: they are small, one-shot
 commands that should be usable from a script or a CI job as well as by hand,
@@ -38,16 +38,16 @@ runs the one that matched. Every command shares `--version` and `--help`.
 `src/main.rs` parses arguments and hands work to the library. A command that
 needs the terminal (`edit`) keeps its terminal edge in the crate the same
 way the old `main.rs` did: the Sans I/O core in the library, the `tuinix`
-calls and the poll loop in the binary. `view` is not one of them: it prints
+calls and the poll loop in the binary. `draw` is not one of them: it prints
 to stdout and never touches the terminal state.
 
 ### The four commands built first, in order
 
 These four are needed first and are implemented in the order shown.
 `spec` comes first because it needs nothing but `utul::SPEC`; `check` next
-because `view` and `export` both need a document loaded and checked; `view`
+because `draw` and `export` both need a document loaded and checked; `draw`
 then gives a way to look at a rendering; `export` uses the same drawing as
-`view` and only changes where the frame goes.
+`draw` and only changes where the frame goes.
 
 1. `utu spec` — Prints `utul::SPEC`, the specification of the format the
    crate reads, word for word, and exits. No arguments.
@@ -55,22 +55,23 @@ then gives a way to look at a rendering; `export` uses the same drawing as
    reading the documents they name, and runs `Document::check`. Prints the
    error (`DocumentError`'s `Display`) and exits non-zero on failure, silent
    on success. Needs no terminal and no rendering.
-3. `utu view <FILE> [-i NAME] [--tick N] [--full-block]` — Draws one frame
-   of the item and prints it to stdout; see *`view`* below for its settled
-   behaviour.
+3. `utu draw <FILE> [-i NAME] [-f|--full-block]` — Draws the item's frames
+   in `timescale` order and prints them to stdout; see *`draw`* below for
+   its settled behaviour.
 4. `utu export <FILE> [-i NAME] [--tick N] [--out PATH]` — Draws
    one frame and writes it as a PNG through `nopng`. What happens with a
    multi-tick picture is still open: one frame per tick, an animated PNG, or
    one frame only. The option name (`export` vs `png`) is also open.
 
-### `view`
+### `draw`
 
-Settled in its own RFC: [20261226-rfc-view](20261226-rfc-view.md). `view` is
-a one-shot command that draws one frame and prints it to stdout, not a
-full-screen viewer like `baya_view`. It resolves `-i` (default `main`) and
-`--tick` (default `0`, a tick past the end is an error) the way `export`
-does, through `frame.rs`, then prints the frame in `text.rs`. `--full-block`
-switches the output from the half block to the full block.
+Settled in its own RFC: [20261226-rfc-draw](20261226-rfc-draw.md). `draw` is
+the command that draws a rendering or a picture and prints it to stdout, not
+a full-screen viewer like `baya_view`. It resolves `-i` (default `main`) the
+way `export` does, through `frame.rs`, then prints every frame from tick 0
+to the end in `timescale` order, with a sleep between frames only when stdout
+is a terminal. A picture of length 0 is an error. `-f/--full-block` switches
+the output from the half block to the full block.
 
 ### Deferred: the editor, and other candidates
 
@@ -80,6 +81,11 @@ one command that needs a terminal, a poll loop, and a state machine, so it
 waits until the one-shot commands are done. The rest wait on it or on a
 `Document` mutation that utul does not yet offer.
 
+- `utu view <FILE> [-i NAME]` — *deferred*. The interactive viewer: a TUI
+  (using `tuinix`) that shows a rendering, lets keys switch items and frames,
+  and can show several items at once. The name `view` is kept for it, since
+  `draw` is the one-shot, non-interactive command and the two are different
+  kinds of thing. Waits on `tuinix` and the terminal edge like `edit`.
 - `utu edit <FILE>` — *deferred*. The interactive editor: a TUI that shows a
   rendering and edits the document, saving through `DisplayJson`. The only
   command that needs terminal state and a key loop (`tuinix`, the binary's
@@ -99,9 +105,6 @@ waits until the one-shot commands are done. The rest wait on it or on a
 - `utu show <FILE> [NAME]` — *deferred*. Prints the written JSON of one item,
   or of the whole document when `NAME` is omitted. Serialisation goes through
   `DisplayJson`, so the output is what utul writes.
-- `utu draw <FILE> [-i NAME] [--tick N]` — *deferred*. The same
-  drawing as `view` but prints one frame to stdout and exits. May be the
-  same code as `view` with a flag, or may not survive at all.
 - `utu add <FILE> <ITEM>` — *deferred*. Appends one item. Its argument form
   is undecided: a full JSON object, or `--type` plus fields. Needs the
   `Document` mutation that `../utul/backlog/open/20261226-feedback-120642.md`
@@ -115,19 +118,19 @@ waits until the one-shot commands are done. The rest wait on it or on a
 |---|---|
 | `spec` | `utul::SPEC` |
 | `check` | `Document::parse`, `Library::add`, `Library::update`, `Document::check` |
-| `view` | `Library::resolve`, `Library::get_rendering`, `Library::draw`, `Frame`, `Ticks` |
+| `draw` | `Library::resolve`, `Library::get_rendering`, `Library::draw`, `Library::get_picture_info`, `Frame`, `Ticks`, `Timescale` |
 | `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
-| `edit` (deferred) | same as `view`, plus `DisplayJson` and the `Document` mutation |
+| `view` (deferred) | same as `draw`, plus `tuinix` |
+| `edit` (deferred) | same as `draw`, plus `DisplayJson` and the `Document` mutation |
 | `list` | `Document::items`, `Item::kind` |
 | `show` | `Document`, `Item`, `nojson::DisplayJson` |
-| `draw` | same as `view` |
 | `new` | `utul::FORMAT_VERSION` |
 | `fmt` | `Document::parse`, `nojson::DisplayJson` |
 | `add`, `remove` | `Document` mutation (blocked on the utul feedback item) |
 
 ### Loading a `@path` document
 
-`check`, `view`, `export` all need a document's `@path` references loaded
+`check`, `draw`, `export` all need a document's `@path` references loaded
 before drawing or checking: `Library::add` refuses a document whose
 referenced paths are not in the library yet, and `Library::draw` returns
 `Missing` otherwise. A shared helper reads `<FILE>`, adds it, reads every
@@ -169,10 +172,10 @@ it. The name is deferred to the open questions.
 ## Open questions
 
 - When does the deferred editor (`edit`) get built, and which of the other
-  deferred commands (`fmt`, `new`, `list`, `show`, `draw`, `add`, `remove`)
+  deferred commands (`view`, `fmt`, `new`, `list`, `show`, `add`, `remove`)
   survive at all? `add` and `remove` are only worth it once the editor exists
-  and the `Document` mutation is available; `draw` is worth it only if
-  something cannot be done through `view`.
+  and the `Document` mutation is available; `view` is worth it only once the
+  terminal edge (`tuinix`) exists.
 - What does `export` do with a multi-tick picture: one frame per tick into
   a directory, one animated PNG, or one frame at `--tick` (default 0) and
   nothing more? The answer depends on whether `nopng` is brought in as a
@@ -184,7 +187,6 @@ tools usually rewrites in place and has a `--check` mode; which of those
   `--type` plus a field per member on the command line? The JSON form needs
   no second parser in utu; the flag form is friendlier but duplicates the
   item's shape.
-- Should `view` and `draw` be one command with a flag, or two?
 - What is the name of the exporter: `export` or `png`?
 
 ## Outcome

@@ -42,10 +42,12 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [x] Implement `utu check <FILE>`: load the document and its `@path`
       documents (`load.rs`), run `Document::check`, print the error and exit
       non-zero on failure, silent on success.
-- [ ] Implement `utu view <FILE> [-i NAME] [--tick N] [--full-block]`: draw
-      the item (`frame.rs`) and show the `utul::Frame` in the terminal
-      (`text.rs`). Blocked on `../utul/backlog/open/20261227-feedback-094109.md`
-      (`Library::resolve` is `pub(crate)`), needed to follow aliases.
+- [ ] Implement `utu draw <FILE> [-i NAME] [-f|--full-block]`: draw the
+      item's frames (`frame.rs`) in `timescale` order and show the
+      `utul::Frame`s in the terminal (`text.rs`), sleeping between frames
+      only when stdout is a terminal. Aliases are followed through the
+      public API for now; `Library::resolve`
+      (`../utul/backlog/open/20261227-feedback-094109.md`) replaces it later.
 - [ ] Settle `export`'s details (what a multi-tick picture becomes, and
       whether the command is called `export` or `png`), just before it is
       implemented.

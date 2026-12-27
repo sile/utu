@@ -19,11 +19,11 @@ testable from `tests/` instead of hidden inside the binary.
 `src/` holds only `lib.rs` and `main.rs`, both stubs. The subcommand RFC
 names the commands but not where their code lives, so the first command to
 be implemented would decide the layout by accident: a `check.rs` that reads
-files and parses them, then a `view.rs` that needs the same loading code and
-copies it, and a `draw.rs` that copies the frame printing from `view.rs`.
+files and parses them, then a `draw.rs` that needs the same loading code and
+copies it, and an `export.rs` that copies the frame printing from `draw.rs`.
 The loading helper is already shared by three commands in the subcommand RFC
-(`check`, `view`, `export`), and the half-block printing is shared by `view`
-and `draw`; neither has a natural home unless one is chosen before the code
+(`check`, `draw`, `export`), and the half-block printing is shared by `draw`
+and `export`; neither has a natural home unless one is chosen before the code
 is written.
 
 `edit` is the one command that is not a one-shot command: it takes over the
@@ -114,7 +114,7 @@ read and a document that does not parse or does not add to the library —
 because the two come from different error types and the caller prints one
 line either way.
 
-`check`, `view` and `export` all call `load`. `list` and `show` read only
+`check`, `draw` and `export` all call `load`. `list` and `show` read only
 the root document and call `Document::parse` directly, since the subcommand
 RFC says they do not follow references.
 
@@ -142,8 +142,8 @@ turned into an `ItemRef` in the root document and followed with
 `Library::draw` as it is, and a picture is handed a `Rendering` built on the
 spot with the picture as `item` and `palettes` empty (the default colours).
 A tick past the end is passed through as an error and never clamped.
-Resolving the name here, and not in each caller, is what makes `view`,
-`draw` and `export` agree on the item and the frame.
+Resolving the name here, and not in each caller, is what makes `draw` and
+`export` agree on the item and the frame.
 
 `draw` is small — a resolve, a call, an error wrap — and `frame.rs` exists
 for the `utul::Frame` subject rather than for its size: the commands that
@@ -157,9 +157,9 @@ item name resolves is here.
 pub fn to_text(frame: &utul::Frame) -> String;
 ```
 
-A pure function over an `utul::Frame`, not a `tuinix::Frame`: `view` and
-`draw` print the drawn pixels and never build a tuinix frame, so their
-output does not depend on a terminal's cell model. The full-block style, if
+A pure function over an `utul::Frame`, not a `tuinix::Frame`: `draw` prints
+the drawn pixels and never builds a tuinix frame, so its output does not
+depend on a terminal's cell model. The full-block style, if
 it survives in the subcommand RFC, is a second function or a parameter of
 `to_text`, and the colour depth, if it is a parameter, is one too. The
 one-cell two-pixel computation `to_text` is built from is a function here
@@ -204,13 +204,13 @@ terminal to it. `main.rs` is the only file that mentions a command name.
 
 ## Alternatives
 
-**One module per command (`check.rs`, `view.rs`, `export.rs`, …).** The
+**One module per command (`check.rs`, `draw.rs`, `export.rs`, …).** The
 first outline would have written this, one file per subcommand named after
 it. It puts the loading code in whichever command is written first and
 makes the others depend on that command rather than on a shared module, so
 the dependency graph follows the command table instead of what the code
-does. It also duplicates the half-block printing between `view` and `draw`.
-A module per subject lets `check` and `view` share `load.rs` without either
+does. It also duplicates the half-block printing between `draw` and `export`.
+A module per subject lets `check` and `draw` share `load.rs` without either
 owning it.
 
 **A `commands/` directory module with one file per command.** This is the
