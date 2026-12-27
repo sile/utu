@@ -66,11 +66,11 @@ then gives a way to look at a rendering; `export` uses the same drawing as
 `fmt` is not one of the four: it is built just before the doodles are
 converted (see *Deferred: the editor, and other candidates* below), so that
 the converted files can be normalised with it. Its behaviour is settled in
-[20261226-rfc-fmt](20261226-rfc-fmt.md).
+[20261226-rfc-fmt](../closed/20261226-rfc-fmt.md).
 
 ### `draw`
 
-Settled in its own RFC: [20261226-rfc-draw](20261226-rfc-draw.md). `draw` is
+Settled in its own RFC: [20261226-rfc-draw](../closed/20261226-rfc-draw.md). `draw` is
 the command that draws a rendering or a picture and prints it to stdout, not
 a full-screen viewer like `baya_view`. It resolves `-i` (default `main`) the
 way `export` does, through `frame.rs`, then prints every frame from tick 0
@@ -101,7 +101,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
   and writes it back through `DisplayJson`, normalising shape, rewriting
   the file in place. Comments and formatting do not survive: utul is plain
   JSON, and `Document` holds no comments. Its behaviour is settled in its
-  own RFC: [20261226-rfc-fmt](20261226-rfc-fmt.md).
+  own RFC: [20261226-rfc-fmt](../closed/20261226-rfc-fmt.md).
 - `utu new <FILE>` — *deferred*. Writes a minimal valid document: the header
   `{"utul": "<FORMAT_VERSION>"}` and nothing else. Refuses to overwrite an
   existing file.
