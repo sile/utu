@@ -2,8 +2,7 @@
 
 The settled behaviour of the `utu export` subcommand, the fourth of the four
 commands built first (see [20261226-rfc-subcommands](20261226-rfc-subcommands.md)).
-It fixes the name, what a multi-tick picture becomes, which tick is written and
-where the file goes.
+It fixes the name, what a multi-tick picture becomes and where the file goes.
 
 ## Motivation
 
@@ -16,17 +15,16 @@ document without a terminal at all.
 What is left open by the subcommand RFC is how much a picture becomes. A
 rendering has a `timescale` and a picture has a length in ticks, so a picture
 can be an animation whose frames differ in time; a single frame is what most
-pictures are. The two answers give different commands: one writes one file
-for one tick, the other writes every tick as an animated PNG. The name of the
-command is open the same way: `export` promises formats, `png` names the one
-it writes.
+pictures are. The two answers give different commands: one writes one frame,
+the other writes every tick as an animated PNG. The name of the command is
+open the same way: `export` promises formats, `png` names the one it writes.
 
 ## Design
 
 ### Arguments
 
 ```
-utu export <FILE> [-i NAME] [--tick N] [--out PATH]
+utu export <FILE> [-i NAME] [--out PATH]
 ```
 
 - `-i NAME`, `--item NAME` — the item to export, the same option `draw` takes,
@@ -34,37 +32,39 @@ utu export <FILE> [-i NAME] [--tick N] [--out PATH]
   `Library::resolve_item`, a rendering with its palettes, a picture with the
   default colours). The name is resolved in `frame.rs`, so `draw` and `export`
   cannot disagree about which item they mean.
-- `--tick N` — the tick to write, an integer starting at 0. Without it the
-  tick is 0. A tick at or past the end of the picture is an error
-  (`TickPastEnd`), the same one `draw` gives, and writes no file. A picture of
-  length 0 has no tick at all, so exporting one without `--tick` is the same
-  error as exporting tick 0.
 - `--out PATH` — the file to write. Without it the file is `<FILE>.png`: the
   document path with `.json` replaced by `.png` when it ends in `.json`, and
   `.png` appended otherwise. Writing over an existing file is allowed, as
   `fmt` rewrites a file in place.
-- No `--animation`, no `--size`, no `--scale`: one tick, one PNG, at the
-  frame's own size. Scaling is left to the viewer or a later flag; the pixels
-  of the PNG are the pixels of the frame.
+- No `--tick`, no `--animation`, no `--size`, no `--scale`. Whether the file
+  is a still PNG or an animated PNG is decided by the picture itself (see
+  *What is written*), not by a flag: a still picture is written tick 0, and a
+  picture of several ticks is written whole as an animated PNG.
 
 ### What is written
 
-One PNG of one frame: the `utul::Frame` that `frame.rs` draws for the tick,
-written as RGBA8 by `png.rs`. Nothing else: no single-frame APNG, no
-animation, no directory of numbered files. A picture with several ticks is
-exported one tick at a time, with `--tick`, into whatever names the caller
-chooses:
+`export` draws every tick from 0 to the end of the picture in `timescale`
+order, the same frames `draw` prints, and writes them as one PNG file:
 
-```sh
-for t in 0 1 2; do utu export doodle.json --tick "$t" --out "frame-$t.png"; done
-```
+- A picture of length 1 (a still) is written as a plain PNG of tick 0
+  (`nopng::encode_image`).
+- A picture of length greater than 1 is written as an animated PNG
+  (`nopng::encode_animation`), one frame per tick, each frame lasting
+  `1 / timescale` seconds (the same delay `baya_export --animation` uses:
+  `nopng::Delay { num: 1, den: timescale }`). The animation plays forever
+  (`nopng::PlayCount::Infinite`), the way utul's `timescale` is a rate and
+  not a count.
+- A picture of length 0 has no tick at all, so it is `TickPastEnd` and an
+  error, the same one `draw` gives, and no file is written.
 
-A still image is one frame at tick 0, and an animation is the frames
-individually, which the shell turns into an animation or keeps as stills with
-no option of utu's. The frame is written as it is drawn: transparent pixels
-stay transparent (the PNG's alpha channel is the frame's), a pixel with
-`a > 0` keeps its `r`, `g`, `b` and `a` unblended, and the frame is not
-scaled.
+There is no way to export only one tick of a multi-tick picture: a single
+frame is a picture of length 1. The frames of a multi-tick picture are drawn
+at the same size, since the picture has one size; `png.rs` checks that and
+reports the mismatch rather than writing a file a decoder would reject.
+
+The frames are written as they are drawn: transparent pixels stay transparent
+(the PNG's alpha channel is the frame's), a pixel with `a > 0` keeps its `r`,
+`g`, `b` and `a` unblended, and the frame is not scaled.
 
 `png.rs` returns the bytes and `main.rs` writes them to `PATH`; `main.rs`
 writes the file through a temporary file in the same directory and a rename,
@@ -77,33 +77,44 @@ names the output (`--out`) and the wording of errors (`cannot export ...`) do
 not promise another format; a second output format would be a second command
 (`svg`, `gif`) rather than a flag of this one. `export` reads as the action
 (`export this item to a file`), and `png` reads as the file's format, which
-is what `--out` already says.
+is what `--out` already says. It writes an animated PNG too, which is still a
+PNG.
 
 ### Errors
 
 `export` fails on what `check` does (a file that cannot be read, a document
 that does not parse or check, a `@path` document missing), on what `draw`
 does (an unknown `-i` name, a `palette` named by `-i`, a picture of length 0),
-and on `--tick` past the end (`TickPastEnd`). A write failure (a read-only
-directory, a full disk) is also an error. Each goes to stderr through
-`Display`, with a non-zero exit, and no file is written when the frame could
-not be drawn.
+and on an encoding failure or a frame of a different size than the first.
+A write failure (a read-only directory, a full disk) is also an error. Each
+goes to stderr through `Display`, with a non-zero exit, and no file is
+written when the frames could not be drawn.
 
 ## Alternatives
 
-**An animated PNG of every tick, as `baya_export --animation` does.** `nopng`
-has `encode_animation`, and an APNG of every tick at `1 / timescale` seconds
-would be one file that plays as the picture does. But a still picture is the
-common case, and an APNG of one frame is a still PNG with animation chunks; a
-picture of many ticks is a large file whose frames a still-image viewer shows
-only the first of. `--animation` stays on the table as a flag of its own if
-an animation is wanted; `export` without it writes one frame.
+**A `--tick N` option to pick one frame.** A still image out of an animation
+is `--tick N` and one PNG. But the picture already says how long it is and
+what its frames are, and a command that writes every tick by default does the
+one thing that matches the picture: a still is a PNG, an animation is an
+APNG. Picking a tick out of an animation is not what `export` is for; it is a
+second way of getting a frame, which `draw` already has in time order.
+
+**Always an animated PNG, even for one tick.** `nopng::encode_animation`
+would write a one-frame APNG, which is a valid PNG too. But a still picture
+in a one-frame APNG carries animation chunks no still viewer needs, and the
+common case (`doodles/*.json`) should come out as a plain image. The length of
+the picture is what decides: 1 is a still, more than 1 is an animation.
+
+**`--animation` flag, as `baya_export` has.** A flag makes the caller say what
+the picture already says, and every user who forgets it gets the first tick
+as a still of an animation. `export` reads the duration and writes the
+APNG without being asked.
 
 **One frame per tick into a directory (`--out DIR`).** A directory of
 `000.png`, `001.png`, ... is what a video encoder or a sprite sheet takes.
 But the names are chosen by the tool, the directory has to exist, and a
-script that wants that is a `for` loop over `--tick` in the shell. The loop
-writes where it wants and is easy to read.
+picture that has a duration is already one file as an APNG, which every
+browser and most viewers play.
 
 **`--out` required.** `export doodle.json` would fail without a name, and the
 caller would have to spell a default. An optional `--out` with `<FILE>.png`

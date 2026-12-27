@@ -58,11 +58,12 @@ side. The coding conventions are `../skills/sile-rust/`.
       `utul::Frame`s in the terminal (`terminal.rs`), sleeping between frames
       only when stdout is a terminal. Aliases are followed with
       `Library::resolve_item` and `Item::as_*`.
-- [ ] Settle `export`'s details (what a multi-tick picture becomes, and
-      whether the command is called `export` or `png`), just before it is
-      implemented.
-- [ ] Implement `utu export <FILE> [-i NAME] [--tick N] [--out PATH]`:
-      draw the item and write it as a PNG (`png.rs`).
+- [x] Settle `export`'s details (a picture of length > 1 is an animated
+      PNG, otherwise a plain PNG; the command is `export`), in
+      `backlog/open/20261228-rfc-export-png.md`.
+- [ ] Implement `utu export <FILE> [-i NAME] [--out PATH]`: draw every
+      tick of the item and write it as a PNG (`png.rs`); an animated PNG
+      when the duration is greater than 1.
 
 ## Notes
 

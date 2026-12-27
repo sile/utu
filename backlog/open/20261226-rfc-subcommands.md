@@ -58,9 +58,9 @@ then gives a way to look at a rendering; `export` uses the same drawing as
 3. `utu draw <FILE> [-i NAME] [-f|--full-block]` — Draws the item's frames
    in `timescale` order and prints them to stdout; see *`draw`* below for
    its settled behaviour.
-4. `utu export <FILE> [-i NAME] [--tick N] [--out PATH]` — Draws
-   one frame and writes it as a PNG through `nopng`; see *`export`* below for
-   its settled behaviour.
+4. `utu export <FILE> [-i NAME] [--out PATH]` — Draws the item and writes
+   it as a PNG through `nopng`; see *`export`* below for its settled
+   behaviour.
 
 `fmt` is not one of the four: it is built just before the doodles are
 converted (see *Deferred: the editor, and other candidates* below), so that
@@ -81,10 +81,11 @@ the output from the half block to the full block.
 
 Settled in its own RFC: [20261228-rfc-export-png](20261228-rfc-export-png.md).
 `export` is the command that writes a frame as a file: it resolves `-i` the
-same way `draw` does, draws one tick (`--tick`, default 0) and writes it as a
-single RGBA8 PNG through `nopng` (`--out`, default `<FILE>.png`). There is no
-animated PNG and no per-tick directory: a picture of several ticks is exported
-one tick at a time.
+same way `draw` does, draws every tick and writes it as a PNG through
+`nopng` (`--out`, default `<FILE>.png`): a picture of length 1 is a plain
+PNG, one of length greater than 1 is an animated PNG with one frame per tick
+at `1 / timescale` seconds. There is no `--tick` flag: the duration of the
+picture decides the format.
 
 ### Deferred: the editor, and other candidates
 
@@ -133,7 +134,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
 | `spec` | `utul::SPEC` |
 | `check` | `Document::parse`, `Library::add`, `Library::update`, `Document::check` |
 | `draw` | `Library::resolve_item`, `Item::as_rendering`, `Item::as_*`, `Library::draw`, `Library::resolve_picture_info`, `Frame`, `Ticks`, `Timescale` |
-| `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
+| `export` | `Library::draw`, `Frame` (`Rgba` channels), `Ticks`, `Timescale`, `nopng` |
 | `view` (deferred) | same as `draw`, plus `tuinix` |
 | `edit` (deferred) | same as `draw`, plus `DisplayJson` and the `Document` mutation |
 | `list` | `Document::items`, `Item::kind` |
