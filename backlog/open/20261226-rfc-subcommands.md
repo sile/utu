@@ -59,9 +59,8 @@ then gives a way to look at a rendering; `export` uses the same drawing as
    in `timescale` order and prints them to stdout; see *`draw`* below for
    its settled behaviour.
 4. `utu export <FILE> [-i NAME] [--tick N] [--out PATH]` — Draws
-   one frame and writes it as a PNG through `nopng`. What happens with a
-   multi-tick picture is still open: one frame per tick, an animated PNG, or
-   one frame only. The option name (`export` vs `png`) is also open.
+   one frame and writes it as a PNG through `nopng`; see *`export`* below for
+   its settled behaviour.
 
 `fmt` is not one of the four: it is built just before the doodles are
 converted (see *Deferred: the editor, and other candidates* below), so that
@@ -77,6 +76,15 @@ way `export` does, through `frame.rs`, then prints every frame from tick 0
 to the end in `timescale` order, with a sleep between frames only when stdout
 is a terminal. A picture of length 0 is an error. `-f/--full-block` switches
 the output from the half block to the full block.
+
+### `export`
+
+Settled in its own RFC: [20261228-rfc-export-png](20261228-rfc-export-png.md).
+`export` is the command that writes a frame as a file: it resolves `-i` the
+same way `draw` does, draws one tick (`--tick`, default 0) and writes it as a
+single RGBA8 PNG through `nopng` (`--out`, default `<FILE>.png`). There is no
+animated PNG and no per-tick directory: a picture of several ticks is exported
+one tick at a time.
 
 ### Deferred: the editor, and other candidates
 
@@ -173,7 +181,7 @@ that shape; a second writer in another tool would drift from it.
 **Name the exporter `png` rather than `export`.** `png` says exactly what it
 writes and does not promise formats it does not handle. `export` leaves room
 for other outputs later, but today it would be a promise with nothing behind
-it. The name is deferred to the open questions.
+it. Settled as `export`: see [20261228-rfc-export-png](20261228-rfc-export-png.md).
 
 ## Open questions
 
@@ -182,15 +190,10 @@ it. The name is deferred to the open questions.
   survive at all? `add` and `remove` are only worth it once the editor exists
   and the `Document` mutation is available; `view` is worth it only once the
   terminal edge (`tuinix`) exists.
-- What does `export` do with a multi-tick picture: one frame per tick into
-  a directory, one animated PNG, or one frame at `--tick` (default 0) and
-  nothing more? The answer depends on whether `nopng` is brought in as a
-  dependency and which of its encoders are used.
 - How is `add` given its item: a full JSON object as one argument, or a
   `--type` plus a field per member on the command line? The JSON form needs
   no second parser in utu; the flag form is friendlier but duplicates the
   item's shape.
-- What is the name of the exporter: `export` or `png`?
 
 ## Outcome
 
