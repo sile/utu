@@ -97,9 +97,9 @@ waits until the one-shot commands are done. The rest wait on it or on a
   `app.rs`). Waits until the one-shot commands exist and the save-side
   `Document` mutation (`../utul/backlog/open/20261226-feedback-120642.md`)
   is available.
-- `utu fmt <FILE>` — *built before the doodles*. Reads the document and
-  writes it back through `DisplayJson`, normalising shape, rewriting
-  `<FILE>` in place. Comments and formatting do not survive: utul is plain
+- `utu fmt <FILE>...` — *built before the doodles*. Reads each document
+  and writes it back through `DisplayJson`, normalising shape, rewriting
+  the file in place. Comments and formatting do not survive: utul is plain
   JSON, and `Document` holds no comments. Its behaviour is settled in its
   own RFC: [20261226-rfc-fmt](20261226-rfc-fmt.md).
 - `utu new <FILE>` — *deferred*. Writes a minimal valid document: the header

@@ -35,9 +35,9 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [ ] Write an RFC for the `utu` module layout — which modules `src/` holds
       and what each owns — following the sile-rust flat layout, and settle it
       with the user.
-- [ ] Implement `utu fmt <FILE>`: read the document and write it back
-      through `DisplayJson`, normalising shape. Done before the doodles so
-      the converted files can be normalised and compared with it.
+- [ ] Implement `utu fmt <FILE>...`: read each document and rewrite it in
+      place through `DisplayJson`, pretty-printed, normalising shape. Done
+      before the doodles so the converted files can be normalised with it.
 - [ ] Create `doodles/` and convert `doodles.md` (the old canvas artwork)
       into it: one utul document per doodle, named by number
       (`doodles/1.json`, `doodles/2.json`, ...) since a name that says what
