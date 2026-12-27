@@ -47,7 +47,7 @@ that is not on the list is not added without changing this RFC.
 | `lib.rs` | Module declarations and `pub use` of the public surface; nothing else. |
 | `load.rs` | Reading a document and the `@path` documents it references into a `Library`, and checking the result. |
 | `frame.rs` | Turning a `Library`, a rendering name and a tick into an `utul::Frame`. |
-| `text.rs` | Writing an `utul::Frame` as text for a terminal: half-block `▄` rows, two pixels per cell. |
+| `terminal.rs` | Writing an `utul::Frame` as terminal cells: half-block `▄` rows, two pixels per cell. |
 | `png.rs` | Encoding an `utul::Frame` as a PNG through `nopng`. |
 | `document.rs` | The document-writing operations: a minimal new document, and the normalising re-write through `DisplayJson`. |
 
@@ -82,7 +82,7 @@ the one call with `#[expect(unsafe_code, reason = ...)]`. The library keeps
 `unsafe`.
 
 Two frame types meet here and are kept apart: `utul::Frame` is the drawn
-picture (a grid of `utul::Rgba` pixels, what `frame.rs`, `text.rs`
+picture (a grid of `utul::Rgba` pixels, what `frame.rs`, `terminal.rs`
 and `png.rs` take), and `tuinix::Frame` is the screen (a grid of
 cells, what the editor's renderers paint into and `app.rs` writes out). The
 editor's renderers convert an `utul::Frame` into `tuinix::Frame` cells when
@@ -122,7 +122,7 @@ RFC says they do not follow references.
 
 `frame.rs` is the module that draws a picture: it turns an item name and a
 tick into an `utul::Frame` (a grid of `utul::Rgba` pixels), the value that
-`text.rs` and `png.rs` both take.
+`terminal.rs` and `png.rs` both take.
 
 ```rust
 /// Draws the item `item` in the root document at `tick`; `None` means the
@@ -152,7 +152,7 @@ for the `utul::Frame` subject rather than for its size: the commands that
 draw all go through this one function, and the one place that knows how an
 item name resolves is here.
 
-### `text.rs`
+### `terminal.rs`
 
 ```rust
 /// Renders `frame` as lines for a terminal, two pixels per cell.
@@ -177,7 +177,7 @@ pub fn to_png(frame: &utul::Frame) -> Result<Vec<u8>, PngError>;
 
 Returns bytes rather than writing a file, so a test can encode a frame and
 read the bytes back without a temporary file. `png.rs` is a file of its own
-because `nopng` is a dependency that `text.rs`, whose output needs no crate
+because `nopng` is a dependency that `terminal.rs`, whose output needs no crate
 at all, does not take. `nopng` is added to `Cargo.toml` when this module is
 written, not before.
 
@@ -222,13 +222,13 @@ until a hierarchy is clearly needed, and utu has six small subjects, not
 enough sibling files to make navigation hard. The boundary is also already
 there without a directory: `main.rs` names commands, the library does not.
 
-**One file per frame conversion (`render.rs`, `text.rs`, `png.rs`).**
+**One file per frame conversion (`render.rs`, `terminal.rs`, `png.rs`).**
 Each of `draw`, `to_text` and `to_png` is small — a name lookup, a
 half-block loop, an encoder call — and a module of its own holds one
 function. The three share one subject (`utul::Frame`) and one data flow
 (a frame is drawn, then written out), and grouping them in `frame.rs`
-keeps that flow readable in one file. `text.rs` and `png.rs` stay separate
-only because `nopng` is a dependency that `text.rs` does not need.
+keeps that flow readable in one file. `terminal.rs` and `png.rs` stay separate
+only because `nopng` is a dependency that `terminal.rs` does not need.
 
 **Keep the editor's UI components in the binary too.** Renderers, state and
 key bindings would live beside `app.rs` and be named with `crate::app::…`
@@ -249,7 +249,7 @@ moving the edge into the binary's `app.rs`.
 
 ## Open questions
 
-- Does `text.rs` need to know about terminal colour (24-bit, 256-colour,
+- Does `terminal.rs` need to know about terminal colour (24-bit, 256-colour,
   none)? Expected answer: the style is a parameter to `to_text`, so the
   module stays pure and `main.rs` decides from the environment; if it turns
   out the terminal only ever supports 24-bit, the question disappears.
@@ -258,7 +258,7 @@ moving the edge into the binary's `app.rs`.
   wrapper, since `check` needs the root document and the library together.
 - Where does fitting an `utul::Frame` to the terminal size go? Expected answer:
   `main.rs`, because it needs the terminal size; if it grows it becomes a
-  `text.rs` function taking the size as a parameter.
+  `terminal.rs` function taking the size as a parameter.
 - Does `frame.rs` resolve the item name, or the caller? Expected answer:
   `frame.rs`, so every command resolves `-i` the same way.
 - Is `tuinix` a dependency of the library or only of the binary? Expected

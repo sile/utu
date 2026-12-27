@@ -7,6 +7,10 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod frame;
 mod load;
+mod terminal;
 
+pub use frame::{DrawError, DrawableItem};
 pub use load::{LoadError, load};
+pub use terminal::{TerminalCellStyle, to_terminal_frame};

@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "libc"
+version = "0.2.192"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
+
+[[package]]
 name = "noargs"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15,19 +21,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8641cccb5faf78ae78e33b819b4045c66e29f2737e8907ebe386540fe19ce87"
 
 [[package]]
+name = "tuinix"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b070066ace01cb5576272054eb4c1d8b373524df729b14f55ef996a7c5ffe39"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "utu"
 version = "0.0.1"
 dependencies = [
  "noargs",
  "nojson",
+ "tuinix",
  "utul",
 ]
 
 [[package]]
 name = "utul"
-version = "0.0.1"
+version = "0.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5839549c4010a8f597f1f8d6916b7854b313caf3f43dc0d6b31f91a80670bee4"
+checksum = "c509faa1b175215bcf1a8eaaaee01cd28ed0d86394cc1ea79c4a4be4ca07b300"
 dependencies = [
  "nojson",
 ]

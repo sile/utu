@@ -2,6 +2,9 @@
 
 #![forbid(unsafe_code)]
 
+use std::fmt::Write as _;
+use std::io::{IsTerminal, Write};
+
 fn main() -> noargs::Result<()> {
     let mut args = noargs::raw_args();
     args.metadata_mut().app_name = env!("CARGO_PKG_NAME");
@@ -30,6 +33,13 @@ fn main() -> noargs::Result<()> {
     {
         return run_check(args);
     }
+    if noargs::cmd("draw")
+        .doc("Draw an item's frames in timescale order to stdout")
+        .take(&mut args)
+        .is_present()
+    {
+        return run_draw(args);
+    }
 
     if let Some(help) = args.finish()? {
         print!("{help}");
@@ -45,6 +55,102 @@ fn run_spec(args: noargs::RawArgs) -> noargs::Result<()> {
 
     print!("{}", utul::SPEC);
     Ok(())
+}
+
+fn run_draw(mut args: noargs::RawArgs) -> noargs::Result<()> {
+    // Options are taken before the positional argument: `noargs` `arg()`
+    // claims the first remaining token, so taking `<FILE>` first would let it
+    // swallow the value of `-i`.
+    let item: String = noargs::opt("item")
+        .short('i')
+        .ty("NAME")
+        .doc("Item to draw (default: main)")
+        .default("main")
+        .take(&mut args)
+        .then(|o| o.value().parse())?;
+    let full_block = noargs::flag("full-block")
+        .short('f')
+        .doc("Draw each pixel as two full blocks `█` instead of a lower half block `▄`")
+        .take(&mut args)
+        .is_present();
+    let file: String = noargs::arg("<FILE>")
+        .doc("Document to draw")
+        .example("main.json")
+        .take(&mut args)
+        .then(|a| a.value().parse())?;
+
+    if let Some(help) = args.finish()? {
+        print!("{help}");
+        return Ok(());
+    }
+
+    let path = utul::DocumentPath::new(file)
+        .ok_or("a path must be relative, and must not use `.` or `..`")?;
+    let name = utul::ItemName::new(path, item).ok_or("an item name must not contain `@`")?;
+    let drawable = utu::DrawableItem::new(&name)?;
+    let style = if full_block {
+        utu::TerminalCellStyle::FullBlock
+    } else {
+        utu::TerminalCellStyle::HalfBlock
+    };
+    let duration = drawable.duration().get();
+    if duration == 0 {
+        // A picture of length 0 has no tick inside it, so every tick is past
+        // the end. It is the same error `Library::draw` gives for tick 0, and
+        // it prints nothing.
+        let error = drawable
+            .draw(0)
+            .expect_err("a picture of length 0 has no tick");
+        return Err(error.into());
+    }
+    let wait = std::time::Duration::from_millis((1000 / drawable.timescale().get()) as u64);
+    // The wait is for a person watching: a pipe, a redirect or a CI log has
+    // nobody watching, so it does not sleep.
+    let sleep_between = std::io::stdout().is_terminal();
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    for tick in 0..duration {
+        if tick > 0 {
+            writeln!(out)?;
+        }
+        let frame = drawable.draw(tick)?;
+        let cells = utu::to_terminal_frame(&frame, style);
+        out.write_all(&cells_as_text(&cells))?;
+        out.flush()?;
+        if sleep_between && tick + 1 < duration {
+            std::thread::sleep(wait);
+        }
+    }
+    Ok(())
+}
+
+/// Writes `frame` as plain lines of text: every row of the frame becomes a
+/// line of its characters with the styles switched as they change and a reset
+/// at the end. No cursor movement and no cursor hiding, so the result can be
+/// piped, saved, or paged.
+///
+/// This is the loop `tuinix::Frame::chars()` documents for turning a frame
+/// into text, since `tuinix::Frame::render()` emits screen updates instead.
+fn cells_as_text(frame: &tuinix::Frame) -> Vec<u8> {
+    let mut out = String::new();
+    let mut last_style = None;
+    let mut next_col = 0;
+    for (pos, c) in frame.chars() {
+        if pos.col == 0 && !out.is_empty() {
+            let _ = writeln!(out, "{}", tuinix::Style::RESET);
+        }
+        if pos.col > next_col {
+            out.extend(std::iter::repeat_n(' ', pos.col - next_col));
+        }
+        if Some(c.style()) != last_style {
+            let _ = write!(out, "{}", c.style());
+            last_style = Some(c.style());
+        }
+        out.push(c.value());
+        next_col = pos.col + c.width();
+    }
+    let _ = writeln!(out, "{}", tuinix::Style::RESET);
+    out.into_bytes()
 }
 
 fn run_check(mut args: noargs::RawArgs) -> noargs::Result<()> {

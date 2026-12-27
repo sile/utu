@@ -54,7 +54,7 @@ fn a_document_naming_a_missing_item_fails_with_utuls_message() {
     let output = check("dangling.json");
 
     assert!(!output.status.success());
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
     assert!(stderr.contains("which no document has"), "stderr: {stderr}");
 }
 
@@ -65,7 +65,7 @@ fn a_document_that_is_not_json_fails_naming_the_file() {
     let output = check("broken.json");
 
     assert!(!output.status.success());
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
     assert!(stderr.contains("broken.json"), "stderr: {stderr}");
 }
 
@@ -74,7 +74,7 @@ fn a_missing_file_fails_naming_the_file() {
     let output = check("absent.json");
 
     assert!(!output.status.success());
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
     assert!(stderr.contains("absent.json"), "stderr: {stderr}");
 }
 
@@ -106,7 +106,7 @@ fn a_reference_to_an_absent_document_fails() {
     let output = check("uses_absent.json");
 
     assert!(!output.status.success());
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
     assert!(stderr.contains("nowhere.json"), "stderr: {stderr}");
 }
 
@@ -118,7 +118,7 @@ fn check_help_prints_that_commands_help() {
         .expect("run utu check --help");
 
     assert!(output.status.success());
-    let help = String::from_utf8(output.stdout).unwrap();
+    let help = String::from_utf8(output.stdout).expect("stdout is UTF-8");
     assert!(help.contains("Usage: utu ... check"), "help was: {help}");
 }
 

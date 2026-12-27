@@ -42,9 +42,9 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [x] Implement `utu check <FILE>`: load the document and its `@path`
       documents (`load.rs`), run `Document::check`, print the error and exit
       non-zero on failure, silent on success.
-- [ ] Implement `utu draw <FILE> [-i NAME] [-f|--full-block]`: draw the
+- [x] Implement `utu draw <FILE> [-i NAME] [-f|--full-block]`: draw the
       item's frames (`frame.rs`) in `timescale` order and show the
-      `utul::Frame`s in the terminal (`text.rs`), sleeping between frames
+      `utul::Frame`s in the terminal (`terminal.rs`), sleeping between frames
       only when stdout is a terminal. Aliases are followed with
       `Library::resolve_item` and `Item::as_*`.
 - [ ] Settle `export`'s details (what a multi-tick picture becomes, and

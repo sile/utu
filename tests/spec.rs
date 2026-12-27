@@ -15,7 +15,10 @@ fn spec_prints_the_utul_specification() {
         "utu spec exited with {:?}",
         output.status
     );
-    assert_eq!(String::from_utf8(output.stdout).unwrap(), utul::SPEC);
+    assert_eq!(
+        String::from_utf8(output.stdout).expect("stdout is UTF-8"),
+        utul::SPEC
+    );
 }
 
 #[test]
@@ -26,7 +29,7 @@ fn spec_help_prints_that_commands_help_not_the_spec() {
         .expect("run utu spec --help");
 
     assert!(output.status.success());
-    let help = String::from_utf8(output.stdout).unwrap();
+    let help = String::from_utf8(output.stdout).expect("stdout is UTF-8");
     assert!(help.contains("Usage: utu ... spec"), "help was: {help}");
     assert!(!help.contains("# The utul language"), "help was: {help}");
 }
