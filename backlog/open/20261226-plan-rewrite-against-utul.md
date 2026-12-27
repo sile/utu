@@ -45,9 +45,8 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [ ] Implement `utu draw <FILE> [-i NAME] [-f|--full-block]`: draw the
       item's frames (`frame.rs`) in `timescale` order and show the
       `utul::Frame`s in the terminal (`text.rs`), sleeping between frames
-      only when stdout is a terminal. Aliases are followed through the
-      public API for now; `Library::resolve`
-      (`../utul/backlog/open/20261227-feedback-094109.md`) replaces it later.
+      only when stdout is a terminal. Aliases are followed with
+      `Library::resolve_item` and `Item::as_*`.
 - [ ] Settle `export`'s details (what a multi-tick picture becomes, and
       whether the command is called `export` or `png`), just before it is
       implemented.

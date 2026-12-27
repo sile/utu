@@ -137,10 +137,12 @@ pub fn draw(
 `RenderError` covers a name that is not in the root document, a name that
 reaches something that is neither a rendering nor a picture, and the
 `DocumentError` that `draw` returns, including `TickPastEnd`. The name is
-turned into an `ItemRef` in the root document and followed with
-`Library::resolve` until it reaches an item: a rendering is handed to
-`Library::draw` as it is, and a picture is handed a `Rendering` built on the
-spot with the picture as `item` and `palettes` empty (the default colours).
+looked up in the root document's `ItemName` and followed to its item with
+`Library::resolve_item`, which follows every alias: a rendering (read with
+`Item::as_rendering`) is handed to `Library::draw` as it is, and a picture
+(read with the `Item::as_*` picture accessors) is handed a `Rendering` built
+on the spot with the picture as `item` and `palettes` empty (the default
+colours).
 A tick past the end is passed through as an error and never clamped.
 Resolving the name here, and not in each caller, is what makes `draw` and
 `export` agree on the item and the frame.

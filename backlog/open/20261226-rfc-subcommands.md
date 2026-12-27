@@ -118,7 +118,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
 |---|---|
 | `spec` | `utul::SPEC` |
 | `check` | `Document::parse`, `Library::add`, `Library::update`, `Document::check` |
-| `draw` | `Library::resolve`, `Library::get_rendering`, `Library::draw`, `Library::get_picture_info`, `Frame`, `Ticks`, `Timescale` |
+| `draw` | `Library::resolve_item`, `Item::as_rendering`, `Item::as_*`, `Library::draw`, `Library::resolve_picture_info`, `Frame`, `Ticks`, `Timescale` |
 | `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
 | `view` (deferred) | same as `draw`, plus `tuinix` |
 | `edit` (deferred) | same as `draw`, plus `DisplayJson` and the `Document` mutation |
