@@ -161,10 +161,10 @@ fn cells_as_text(frame: &tuinix::Frame) -> Vec<u8> {
 }
 
 fn run_fmt(mut args: noargs::RawArgs) -> noargs::Result<()> {
-    // A positional array: one required `<FILE>` followed by a loop over the
-    // rest, the way `../noargs/examples/arrays.rs` does it. The markers in
-    // the names are cosmetic; `then` makes the first required and the loop
-    // takes zero or more more.
+    // A positional array: one required `<FILE>` taken with `then`, followed
+    // by an `[FILE]...` loop over `present_and_then`. The `<>` / `[]` / `...`
+    // markers are cosmetic (help text only); `then` makes the first required
+    // and the loop takes zero or more after it.
     let first: String = noargs::arg("<FILE>")
         .doc("Document to format")
         .example("main.json")
