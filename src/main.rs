@@ -40,6 +40,13 @@ fn main() -> noargs::Result<()> {
     {
         return run_draw(args);
     }
+    if noargs::cmd("fmt")
+        .doc("Format documents in place")
+        .take(&mut args)
+        .is_present()
+    {
+        return run_fmt(args);
+    }
 
     if let Some(help) = args.finish()? {
         print!("{help}");
@@ -151,6 +158,83 @@ fn cells_as_text(frame: &tuinix::Frame) -> Vec<u8> {
     }
     let _ = writeln!(out, "{}", tuinix::Style::RESET);
     out.into_bytes()
+}
+
+fn run_fmt(mut args: noargs::RawArgs) -> noargs::Result<()> {
+    // A positional array: one required `<FILE>` followed by a loop over the
+    // rest, the way `../noargs/examples/arrays.rs` does it. The markers in
+    // the names are cosmetic; `then` makes the first required and the loop
+    // takes zero or more more.
+    let first: String = noargs::arg("<FILE>")
+        .doc("Document to format")
+        .example("main.json")
+        .take(&mut args)
+        .then(|a| a.value().parse())?;
+    let rest = noargs::arg("[FILE]...").doc("More documents to format");
+    let mut files = vec![first];
+    while let Some(file) = rest
+        .take(&mut args)
+        .present_and_then(|a| a.value().parse())?
+    {
+        files.push(file);
+    }
+
+    if let Some(help) = args.finish()? {
+        print!("{help}");
+        return Ok(());
+    }
+
+    let mut first_error = None;
+    for file in files {
+        if let Err(error) = format_file(&file) {
+            eprintln!("error: {error}");
+            if first_error.is_none() {
+                first_error = Some(error);
+            }
+        }
+    }
+    if let Some(error) = first_error {
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+/// Formats the document at `file` in place: reads it, parses it, writes the
+/// pretty form to a temporary file in the same directory, and renames that
+/// over the target, so a failed write does not leave a half-written document.
+fn format_file(file: &str) -> Result<(), String> {
+    let path = utul::DocumentPath::new(file.to_owned()).ok_or_else(|| {
+        format!("`{file}`: a path must be relative, and must not use `.` or `..`")
+    })?;
+    let target = std::path::Path::new(path.as_str());
+    let text = std::fs::read_to_string(target)
+        .map_err(|source| format!("cannot read `{}`: {source}", path.as_str()))?;
+    let document = utul::Document::parse(path.clone(), &text)
+        .map_err(|source| format!("`{}`: {source}", path.as_str()))?;
+    let formatted = utu::format(&document);
+    write_in_place(target, &formatted)
+        .map_err(|source| format!("cannot write `{}`: {source}", path.as_str()))?;
+    Ok(())
+}
+
+/// Writes `text` to `target` through a temporary file beside it and a
+/// rename, so that `target` is either the old file or the whole new one.
+fn write_in_place(target: &std::path::Path, text: &str) -> std::io::Result<()> {
+    let dir = target.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("document");
+    let temp = dir.join(format!(".{name}.utu-fmt.tmp"));
+    if let Err(error) = std::fs::write(&temp, text) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(error);
+    }
+    if let Err(error) = std::fs::rename(&temp, target) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(error);
+    }
+    Ok(())
 }
 
 fn run_check(mut args: noargs::RawArgs) -> noargs::Result<()> {
