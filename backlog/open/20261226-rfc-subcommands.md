@@ -63,6 +63,11 @@ then gives a way to look at a rendering; `export` uses the same drawing as
    multi-tick picture is still open: one frame per tick, an animated PNG, or
    one frame only. The option name (`export` vs `png`) is also open.
 
+`fmt` is not one of the four: it is built just before the doodles are
+converted (see *Deferred: the editor, and other candidates* below), so that
+the converted files can be normalised with it. Its behaviour is settled in
+[20261226-rfc-fmt](20261226-rfc-fmt.md).
+
 ### `draw`
 
 Settled in its own RFC: [20261226-rfc-draw](20261226-rfc-draw.md). `draw` is
@@ -93,8 +98,8 @@ waits until the one-shot commands are done. The rest wait on it or on a
   `Document` mutation (`../utul/backlog/open/20261226-feedback-120642.md`)
   is available.
 - `utu fmt <FILE>` — *built before the doodles*. Reads the document and
-  writes it back through `DisplayJson`, normalising shape, and prints the
-  result to stdout. Comments and formatting do not survive: utul is plain
+  writes it back through `DisplayJson`, normalising shape, rewriting
+  `<FILE>` in place. Comments and formatting do not survive: utul is plain
   JSON, and `Document` holds no comments. Its behaviour is settled in its
   own RFC: [20261226-rfc-fmt](20261226-rfc-fmt.md).
 - `utu new <FILE>` — *deferred*. Writes a minimal valid document: the header

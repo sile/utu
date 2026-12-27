@@ -167,9 +167,9 @@ calls the same cell function rather than computing the halves again.
 
 `fmt` is `document.rs`'s `format`: it parses the text and writes the
 `utul::Document` back through `DisplayJson`, so the output is what utul
-writes and nothing is added or dropped. It prints to stdout (see the
-subcommand RFC's `fmt` RFC); the command stays in `main.rs`, since `format`
-takes a document and returns a string.
+writes and nothing is added or dropped. `format` is a pure function over
+a string; reading and rewriting `<FILE>` (and the temporary-file rename)
+stay in `main.rs`, since the file system lives there.
 
 ### `png.rs`
 
@@ -190,15 +190,15 @@ written, not before.
 /// The text of a minimal valid document, using `utul::FORMAT_VERSION`.
 pub fn new_document() -> String;
 
-/// Re-serialises a parsed document through `DisplayJson`.
+/// Re-serialises a parsed document through `DisplayJson`, pretty-printed
+/// with a two-space indent and a trailing newline.
 pub fn format(document: &utul::Document) -> String;
 ```
 
 `new_document` does not touch the file system: whether to refuse an existing
-file, and whether `fmt` writes in place or to stdout, are the subcommand
-RFC's open questions and stay in `main.rs`. `add` and `remove` join this file
-and not a new one, once the `Document` mutation in the utul feedback item
-exists.
+file stays in `main.rs`. Reading `<FILE>` and writing the result back in
+place also stay in `main.rs`. `add` and `remove` join this file and not a new
+one, once the `Document` mutation in the utul feedback item exists.
 
 ### What stays in `main.rs`
 
