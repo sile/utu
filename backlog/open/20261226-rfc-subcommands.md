@@ -55,22 +55,20 @@ then gives a way to look at a rendering; `export` uses the same drawing as
    reading the documents they name, and runs `Document::check`. Prints the
    error (`DocumentError`'s `Display`) and exits non-zero on failure, silent
    on success. Needs no terminal and no rendering.
-3. `utu view <FILE> [--rendering NAME] [--tick N] [--full-block]` — Draws
-   one frame of the rendering and prints it to stdout; see *`view`* below for
-   its settled behaviour.
-4. `utu export <FILE> [--rendering NAME] [--tick N] [--out PATH]` — Draws
+3. `utu view <FILE> [-i NAME] [--tick N] [--full-block]` — Draws one frame
+   of the item and prints it to stdout; see *`view`* below for its settled
+   behaviour.
+4. `utu export <FILE> [-i NAME] [--tick N] [--out PATH]` — Draws
    one frame and writes it as a PNG through `nopng`. What happens with a
    multi-tick picture is still open: one frame per tick, an animated PNG, or
    one frame only. The option name (`export` vs `png`) is also open.
 
 ### `view`
 
-### `view`
-
 Settled in its own RFC: [20261226-rfc-view](20261226-rfc-view.md). `view` is
 a one-shot command that draws one frame and prints it to stdout, not a
-full-screen viewer like `baya_view`. It resolves `--rendering` (default `main`)
-and `--tick` (default `0`, a tick past the end is an error) the way `export`
+full-screen viewer like `baya_view`. It resolves `-i` (default `main`) and
+`--tick` (default `0`, a tick past the end is an error) the way `export`
 does, through `frame.rs`, then prints the frame in `text.rs`. `--full-block`
 switches the output from the half block to the full block.
 
@@ -101,7 +99,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
 - `utu show <FILE> [NAME]` — *deferred*. Prints the written JSON of one item,
   or of the whole document when `NAME` is omitted. Serialisation goes through
   `DisplayJson`, so the output is what utul writes.
-- `utu draw <FILE> [--rendering NAME] [--tick N]` — *deferred*. The same
+- `utu draw <FILE> [-i NAME] [--tick N]` — *deferred*. The same
   drawing as `view` but prints one frame to stdout and exits. May be the
   same code as `view` with a flag, or may not survive at all.
 - `utu add <FILE> <ITEM>` — *deferred*. Appends one item. Its argument form
@@ -117,7 +115,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
 |---|---|
 | `spec` | `utul::SPEC` |
 | `check` | `Document::parse`, `Library::add`, `Library::update`, `Document::check` |
-| `view` | `Library::get_rendering`, `Library::draw`, `Frame`, `Ticks` |
+| `view` | `Library::resolve`, `Library::get_rendering`, `Library::draw`, `Frame`, `Ticks` |
 | `export` | `Library::draw`, `Frame` (`Rgba` channels), `nopng` |
 | `edit` (deferred) | same as `view`, plus `DisplayJson` and the `Document` mutation |
 | `list` | `Document::items`, `Item::kind` |

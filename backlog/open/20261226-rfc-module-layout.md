@@ -120,31 +120,35 @@ RFC says they do not follow references.
 
 ### `frame.rs`
 
-`frame.rs` is the module that draws a picture: it turns a rendering and a
+`frame.rs` is the module that draws a picture: it turns an item name and a
 tick into an `utul::Frame` (a grid of `utul::Rgba` pixels), the value that
 `text.rs` and `png.rs` both take.
 
 ```rust
-/// Draws `rendering` at `tick`; `None` means the rendering named `main`.
+/// Draws the item `item` in the root document at `tick`; `None` means the
+/// item named `main`.
 pub fn draw(
     loaded: &Loaded,
-    rendering: Option<&str>,
+    item: Option<&str>,
     tick: u32,
 ) -> Result<utul::Frame, RenderError>;
 ```
 
-`RenderError` covers a rendering name that is not found (the name is looked
-up with `Library::get_rendering` before `Library::draw`, because `draw`
-takes a `&Rendering` and not a name) and the `DocumentError` that `draw`
-returns, including `TickPastEnd`. A tick past the end is passed through as
-an error and never clamped. Looking the name up here, and not in each
-caller, is what makes `view`, `draw` and `export` resolve `--rendering` the
-same way.
+`RenderError` covers a name that is not in the root document, a name that
+reaches something that is neither a rendering nor a picture, and the
+`DocumentError` that `draw` returns, including `TickPastEnd`. The name is
+turned into an `ItemRef` in the root document and followed with
+`Library::resolve` until it reaches an item: a rendering is handed to
+`Library::draw` as it is, and a picture is handed a `Rendering` built on the
+spot with the picture as `item` and `palettes` empty (the default colours).
+A tick past the end is passed through as an error and never clamped.
+Resolving the name here, and not in each caller, is what makes `view`,
+`draw` and `export` agree on the item and the frame.
 
-`draw` is small — a lookup, a call, an error wrap — and `frame.rs` exists
-for the `utul::Frame` subject rather than for its size: the three commands
-that draw all go through this one function, and the one place that knows
-how a rendering name resolves is here.
+`draw` is small — a resolve, a call, an error wrap — and `frame.rs` exists
+for the `utul::Frame` subject rather than for its size: the commands that
+draw all go through this one function, and the one place that knows how an
+item name resolves is here.
 
 ### `text.rs`
 
@@ -253,9 +257,8 @@ moving the edge into the binary's `app.rs`.
 - Where does fitting an `utul::Frame` to the terminal size go? Expected answer:
   `main.rs`, because it needs the terminal size; if it grows it becomes a
   `text.rs` function taking the size as a parameter.
-- Does `frame.rs` look up the rendering name, or the caller? Expected
-  answer: `frame.rs`, so every command resolves `--rendering` the same
-  way.
+- Does `frame.rs` resolve the item name, or the caller? Expected answer:
+  `frame.rs`, so every command resolves `-i` the same way.
 - Is `tuinix` a dependency of the library or only of the binary? Expected
   answer: the library, because the editor's renderers paint a `tuinix::Frame`
   and live in the library; `tuinix` pulls in `libc` and `unicode-width`,

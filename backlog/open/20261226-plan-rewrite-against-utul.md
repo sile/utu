@@ -42,14 +42,15 @@ side. The coding conventions are `../skills/sile-rust/`.
 - [x] Implement `utu check <FILE>`: load the document and its `@path`
       documents (`load.rs`), run `Document::check`, print the error and exit
       non-zero on failure, silent on success.
-- [ ] Implement `utu view <FILE> [--rendering NAME] [--tick N]`: draw the
-      rendering (`frame.rs`) and show the `utul::Frame` in the terminal
-      (`text.rs`).
+- [ ] Implement `utu view <FILE> [-i NAME] [--tick N] [--full-block]`: draw
+      the item (`frame.rs`) and show the `utul::Frame` in the terminal
+      (`text.rs`). Blocked on `../utul/backlog/open/20261227-feedback-094109.md`
+      (`Library::resolve` is `pub(crate)`), needed to follow aliases.
 - [ ] Settle `export`'s details (what a multi-tick picture becomes, and
       whether the command is called `export` or `png`), just before it is
       implemented.
-- [ ] Implement `utu export <FILE> [--rendering NAME] [--tick N] [--out PATH]`:
-      draw the rendering and write it as a PNG (`png.rs`).
+- [ ] Implement `utu export <FILE> [-i NAME] [--tick N] [--out PATH]`:
+      draw the item and write it as a PNG (`png.rs`).
 
 ## Notes
 
@@ -69,7 +70,7 @@ side. The coding conventions are `../skills/sile-rust/`.
   RFCs:
   - editing the pixels of a `sprite` (`⬛`/`⬜`) in a `Document`;
   - `Library::draw(rendering, tick)` → `Frame` shown as half-block `▄`;
-  - `--export PATH` (`Frame` → `nopng`), `--rendering`, `--tick`;
+  - `--export PATH` (`Frame` → `nopng`), `-i`, `--tick`;
   - saving with `DisplayJson` (comments and formatting are not kept).
 - If the plan is too big, the last step is the one to cut: the rewrite is
   still the subcommand RFC, the module RFC, and the artwork conversion.
