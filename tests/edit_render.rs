@@ -372,6 +372,30 @@ fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
 }
 
 #[test]
+fn a_screen_position_maps_to_the_sprite_cell_under_it() {
+    in_scratch(|| {
+        let path = write("cell_at.json", TWO_BY_TWO);
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // A 6 by 10 screen: the canvas is the 4 rows above the lower bands,
+        // the 4-column by 2-row sprite sits at origin (1, 3).
+        let screen = utu::EditScreen::new(&state, tuinix::Size { rows: 6, cols: 10 });
+        let at = |row, col| screen.cell_at(tuinix::Position { row, col });
+
+        // Both columns of a cell give the same cell.
+        assert_eq!(at(1, 3), Some(utul::Position { x: 0, y: 0 }));
+        assert_eq!(at(1, 4), Some(utul::Position { x: 0, y: 0 }));
+        assert_eq!(at(2, 5), Some(utul::Position { x: 1, y: 1 }));
+
+        // On the canvas but outside the sprite, and outside the canvas.
+        assert_eq!(at(0, 3), None);
+        assert_eq!(at(1, 2), None);
+        assert_eq!(at(1, 7), None);
+        assert_eq!(at(4, 3), None);
+    });
+}
+
+#[test]
 fn the_legend_leaves_the_status_line_and_message_line_alone() {
     in_scratch(|| {
         let path = write("legend_lines.json", TWO_BY_TWO);

@@ -1,6 +1,11 @@
 //! The `utu` binary.
 
-#![forbid(unsafe_code)]
+// The `edit` edge waits for readiness with `libc::poll`, which needs
+// `unsafe`. That is the one call that cannot avoid it, so the binary relaxes
+// the library's `forbid` to `deny` and marks that call with `#[expect]`.
+#![deny(unsafe_code)]
+
+mod app;
 
 use std::fmt::Write as _;
 use std::io::{IsTerminal, Write};
@@ -53,6 +58,13 @@ fn main() -> noargs::Result<()> {
         .is_present()
     {
         return run_export(args);
+    }
+    if noargs::cmd("edit")
+        .doc("Edit a document's sprite in the terminal")
+        .take(&mut args)
+        .is_present()
+    {
+        return run_edit(args);
     }
 
     if let Some(help) = args.finish()? {
@@ -303,6 +315,38 @@ fn write_in_place(target: &std::path::Path, bytes: &[u8]) -> std::io::Result<()>
         let _ = std::fs::remove_file(&temp);
         return Err(error);
     }
+    Ok(())
+}
+
+fn run_edit(mut args: noargs::RawArgs) -> noargs::Result<()> {
+    // Options are taken before the positional argument, as in `draw`: `arg()`
+    // claims the first remaining token, so taking `<FILE>` first would let it
+    // swallow the value of `-i`.
+    let item: Option<String> = noargs::opt("item")
+        .short('i')
+        .ty("NAME")
+        .doc("Item to edit (default: the first sprite of the document)")
+        .take(&mut args)
+        .present_and_then(|o| o.value().parse())?;
+    let file: String = noargs::arg("<FILE>")
+        .doc("Document to edit")
+        .example("main.json")
+        .take(&mut args)
+        .then(|a| a.value().parse())?;
+
+    if let Some(help) = args.finish()? {
+        print!("{help}");
+        return Ok(());
+    }
+
+    let path = utul::DocumentPath::new(file)
+        .ok_or("a path must be relative, and must not use `.` or `..`")?;
+    // The document is loaded and checked before the terminal is taken, so a
+    // bad file or item is reported on stderr with a non-zero exit and the
+    // terminal is left as it was.
+    let state = utu::EditState::open(&path, item.as_deref())?;
+    let app = app::App::new(state)?;
+    app.run()?;
     Ok(())
 }
 

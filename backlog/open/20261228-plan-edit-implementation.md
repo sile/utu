@@ -64,7 +64,7 @@ utul's backlog, not this repository). Every step before it does not need it.
       with `unicode-width` (a new dependency), since tuinix trusts the
       width it is given; the legend needs the whole screen, not just the
       canvas, to hold it.
-- [ ] Add `app.rs` in the binary and the `edit` subcommand in `main.rs`:
+- [x] Add `app.rs` in the binary and the `edit` subcommand in `main.rs`:
       `main.rs` parses `<FILE>` and `-i` (with no `-i` the first sprite of
       the root is picked, as the RFC says), builds the state, and hands
       the terminal to `app.rs`; `app.rs` owns
@@ -72,12 +72,20 @@ utul's backlog, not this repository). Every step before it does not need it.
       `frame.render(&prev, cursor)`, and quits on `q`/`Ctrl-C` at once,
       without asking to save. Errors opening the file or resolving `-i` are
       printed to stderr with a non-zero exit before the terminal is taken.
-- [ ] Add mouse support to `app.rs`: `enable_mouse_reporting` after taking
+      Settled while implementing: `EditScreen::cell_at` turns a screen
+      position into the sprite cell under it (for the mouse step);
+      `app.rs` enables mouse reporting at start-up with a failure swallowed
+      until the message line paints; `main.rs` sets `#![deny(unsafe_code)]`
+      and `app.rs` marks its `libc::poll` call `#[expect(unsafe_code)]`, as
+      the module layout RFC says; `libc` is a new dependency. The `s` key
+      does nothing until the save step.
+- [x] Add mouse support to `app.rs`: `enable_mouse_reporting` after taking
       the terminal (a failure goes on the message line), and a left press
       inside the canvas resolved to a cell of the sprite (halving the
       column after the canvas origin) turned into `EditAction::CursorTo`;
       other buttons, the wheel, clicks outside the canvas and drags are
-      ignored.
+      ignored. Done with the `app.rs` step: `handle_mouse` uses
+      `EditScreen::cell_at`; the message line does not paint yet.
 - [ ] Add saving: build the changed document, write it through
       `document.rs`'s `format` to a temporary file and rename it, show a
       write failure on the message line and stay dirty. Waits on utul's

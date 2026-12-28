@@ -9,6 +9,7 @@ readme = "README.md"
 include = ["/Cargo.toml", "/LICENSE*", "/README.md", "/src/**/*.rs", "/tests/**/*.rs"]
 
 [dependencies]
+libc = "0.2"
 noargs = "0.4.1"
 nojson = "0.3.17"
 nopng = "0.3"

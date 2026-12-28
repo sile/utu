@@ -197,6 +197,36 @@ impl<'state> EditScreen<'state> {
         fits.then_some(position)
     }
 
+    /// The sprite cell under the screen position `at`, or `None` when the
+    /// position is outside the canvas or outside the sprite's cells.
+    ///
+    /// A cell is two terminal columns wide and left-aligned, so the canvas
+    /// origin is taken off first and the column halved; the origin is the
+    /// same centring and clipping the canvas is drawn with.
+    pub fn cell_at(&self, at: tuinix::Position) -> Option<utul::Position> {
+        let size = self.state.size();
+        if size.width() == 0 || size.height() == 0 {
+            return None;
+        }
+        let canvas = self.canvas_size();
+        if at.row >= canvas.rows || at.col >= canvas.cols {
+            return None;
+        }
+        let origin = sprite_origin(size, canvas);
+        if at.row < origin.row || at.col < origin.col {
+            return None;
+        }
+        let x = (at.col - origin.col) / CELL_WIDTH;
+        let y = at.row - origin.row;
+        if x >= size.width() as usize || y >= size.height() as usize {
+            return None;
+        }
+        Some(utul::Position {
+            x: i32::try_from(x).ok()?,
+            y: i32::try_from(y).ok()?,
+        })
+    }
+
     /// The size of the canvas: everything above the lower bands.
     fn canvas_size(&self) -> tuinix::Size {
         tuinix::Size {
