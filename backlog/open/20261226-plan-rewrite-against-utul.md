@@ -70,8 +70,10 @@ side. The coding conventions are `../skills/sile-rust/`.
       when the duration is greater than 1, each pixel an `N` by `N` block
       (`-s`/`--scale`, default 8). The default output name is
       `<NAME>@<FILE>.png`, settled while implementing.
-- [ ] Settle and build the editor (`utu edit <FILE>`): a TUI over `tuinix`,
-      with the library holding the Sans I/O state, actions and renderers
+- [ ] Settle and build the editor (`utu edit <FILE>`): the first cut (one
+      `sprite` item's cells) is drafted in
+      `backlog/open/20261228-rfc-edit.md`. A TUI over `tuinix`, with the
+      library holding the Sans I/O state, actions and renderers
       (`edit_state.rs`, `edit_action.rs`, `edit_render.rs`, `edit_prompt.rs`)
       and the binary holding the terminal edge in `app.rs`, as the module
       layout RFC describes. The save side waits on the `Document` mutation
