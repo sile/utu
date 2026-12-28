@@ -16,15 +16,15 @@ testable from `tests/` instead of hidden inside the binary.
 
 ## Motivation
 
-`src/` holds only `lib.rs` and `main.rs`, both stubs. The subcommand RFC
-names the commands but not where their code lives, so the first command to
-be implemented would decide the layout by accident: a `check.rs` that reads
-files and parses them, then a `draw.rs` that needs the same loading code and
-copies it, and an `export.rs` that copies the frame printing from `draw.rs`.
-The loading helper is already shared by three commands in the subcommand RFC
-(`check`, `draw`, `export`), and the half-block printing is shared by `draw`
-and `export`; neither has a natural home unless one is chosen before the code
-is written.
+The subcommand RFC names the commands but not where their code lives, so the
+first command to be implemented would decide the layout by accident: a
+`check.rs` that reads files and parses them, then a `draw.rs` that needs the
+same loading code and copies it, and an `export.rs` that copies the frame
+printing from `draw.rs`. The loading helper is shared by three commands in
+the subcommand RFC (`check`, `draw`, `export`), and the half-block printing
+is shared by `draw` and `export`; neither has a natural home unless one is
+chosen before the code is written (the five one-shot commands have since
+been built along this layout, so the RFC now describes what exists).
 
 `edit` is the one command that is not a one-shot command: it takes over the
 terminal and runs a poll loop. Every other command prints something and
@@ -46,10 +46,10 @@ that is not on the list is not added without changing this RFC.
 |---|---|
 | `lib.rs` | Module declarations and `pub use` of the public surface; nothing else. |
 | `load.rs` | Reading a document and the `@path` documents it references into a `Library`, and checking the result. |
-| `frame.rs` | Turning a `Library`, a rendering name and a tick into an `utul::Frame`. |
-| `terminal.rs` | Writing an `utul::Frame` as terminal cells: half-block `▄` rows, two pixels per cell. |
-| `png.rs` | Encoding an `utul::Frame` as a PNG through `nopng`. |
-| `document.rs` | The document-writing operations: a minimal new document, and the normalising re-write through `DisplayJson`. |
+| `frame.rs` | Resolving an item name and drawing its ticks into `utul::Frame`s (`DrawableItem`, `DrawError`). |
+| `terminal.rs` | Writing an `utul::Frame` as `tuinix::Frame` cells: half-block `▄` and full-block `█` styles. |
+| `png.rs` | Encoding a `DrawableItem`'s ticks as a PNG or an animated PNG through `nopng`. |
+| `document.rs` | The document-writing operations: the normalising re-write through `DisplayJson`. |
 
 Those are the modules the subcommand RFC's commands need before the editor.
 The editor's UI components join this list, flat and one file per subject, as
@@ -115,97 +115,110 @@ RFC says they do not follow references.
 
 ### `frame.rs`
 
-`frame.rs` is the module that draws a picture: it turns an item name and a
-tick into an `utul::Frame` (a grid of `utul::Rgba` pixels), the value that
-`terminal.rs` and `png.rs` both take.
+`frame.rs` is the module that draws a picture: it resolves an item name once
+and draws any tick of that item into an `utul::Frame` (a grid of `utul::Rgba`
+pixels), the value that `terminal.rs` and `png.rs` both take.
 
 ```rust
-/// Draws the item `item` in the root document at `tick`; `None` means the
-/// item named `main`.
-pub fn draw(
-    loaded: &Loaded,
-    item: Option<&str>,
-    tick: u32,
-) -> Result<utul::Frame, RenderError>;
+/// An item of a document ready to draw any tick of.
+pub struct DrawableItem { /* library, rendering, duration, timescale */ }
+
+impl DrawableItem {
+    /// Resolves the item named `name` in the document it names.
+    pub fn new(name: &utul::ItemName) -> Result<Self, DrawError>;
+    /// How many ticks one turn of the picture takes.
+    pub fn duration(&self) -> utul::Ticks;
+    /// How many ticks make one second.
+    pub fn timescale(&self) -> utul::Timescale;
+    /// Draws the item at `tick`, or `TickPastEnd` past the end.
+    pub fn draw(&self, tick: u32) -> Result<utul::Frame, DrawError>;
+}
 ```
 
-`RenderError` covers a name that is not in the root document, a name that
-reaches something that is neither a rendering nor a picture, and the
-`DocumentError` that `draw` returns, including `TickPastEnd`. The name is
-looked up in the root document's `ItemName` and followed to its item with
-`Library::resolve_item`, which follows every alias: a rendering (read with
-`Item::as_rendering`) is handed to `Library::draw` as it is, and a picture
-(read with the `Item::as_*` picture accessors) is handed a `Rendering` built
-on the spot with the picture as `item` and `palettes` empty (the default
-colours).
-A tick past the end is passed through as an error and never clamped.
-Resolving the name here, and not in each caller, is what makes `draw` and
-`export` agree on the item and the frame.
+`DrawError` covers a document that cannot be loaded (`LoadError`), a name
+that is not in the root document, a name that reaches something that is
+neither a rendering nor a picture (`WrongKind`), and the `DocumentError`
+that `Library::draw` returns, including `TickPastEnd`. The name is followed
+to its item with `Library::resolve_item`, which follows every alias: a
+rendering (read with `Item::as_rendering`) is kept as it is, and a picture
+(read with the `Item::as_*` picture accessors, `tint` included) is wrapped
+in a `Rendering` built on the spot with the picture as `item` and `palettes`
+empty (the default colours). The picture's length is read once from
+`Library::resolve_picture_info`, so a picture of length 0 is a `duration` of
+0 rather than an error until a tick is asked for. A tick past the end is
+passed through as an error and never clamped.
 
-`draw` is small — a resolve, a call, an error wrap — and `frame.rs` exists
-for the `utul::Frame` subject rather than for its size: the commands that
-draw all go through this one function, and the one place that knows how an
-item name resolves is here.
+`DrawableItem` holds the loaded library and the resolved rendering, so `draw`
+and `export` cannot disagree about which item a name means. The default name
+`main` is not here: `-i`'s default is in `main.rs`'s `noargs::opt`.
 
 ### `terminal.rs`
 
 ```rust
-/// Renders `frame` as lines for a terminal, two pixels per cell.
-pub fn to_text(frame: &utul::Frame) -> String;
+/// How a pixel is written as terminal cells.
+pub enum TerminalCellStyle { HalfBlock, FullBlock }
+
+/// Converts `frame` into a `tuinix::Frame` of terminal cells.
+pub fn to_terminal_frame(frame: &utul::Frame, style: TerminalCellStyle) -> tuinix::Frame;
 ```
 
-A pure function over an `utul::Frame`, not a `tuinix::Frame`: `draw` prints
-the drawn pixels and never builds a tuinix frame, so its output does not
-depend on a terminal's cell model. The full-block style, if
-it survives in the subcommand RFC, is a second function or a parameter of
-`to_text`, and the colour depth, if it is a parameter, is one too. The
-one-cell two-pixel computation `to_text` is built from is a function here
-as well, so the editor drawing a document's picture into a `tuinix::Frame`
-calls the same cell function rather than computing the halves again.
+A pure function over an `utul::Frame` that produces a `tuinix::Frame`, the
+same cell frame the editor's renderers paint into. Turning that frame into
+plain text for stdout (`draw`) is `main.rs`'s `cells_as_text`, walking
+`tuinix::Frame::chars()`: the conversion to cells is shared with the editor,
+and only the printing is the binary's. The full-block style is a parameter
+of the function, not a second one. In the half-block style a transparent half
+of a `▄` cell is written white, so the terminal's default foreground does not
+show through below a top-only pixel; a fully transparent cell is left blank.
+Colour is 24-bit RGB as the frame has it; there is no depth parameter.
 
 ### `fmt`
 
-`fmt` is `document.rs`'s `format`: it parses the text and writes the
-`utul::Document` back through `DisplayJson`, so the output is what utul
-writes and nothing is added or dropped. `format` is a pure function over
-a string; reading and rewriting `<FILE>` (and the temporary-file rename)
-stay in `main.rs`, since the file system lives there.
+`fmt` is `document.rs`'s `format`: it takes the parsed `utul::Document` and
+writes it back through `DisplayJson`, so the output is what utul writes and
+nothing is added or dropped. `format` is a pure function; reading `<FILE>`,
+parsing it, rewriting it and the temporary-file rename stay in `main.rs`,
+since the file system lives there.
 
 ### `png.rs`
 
 ```rust
-/// Encodes `frame` as a PNG.
-pub fn to_png(frame: &utul::Frame) -> Result<Vec<u8>, PngError>;
+/// Encodes every tick of `item` as PNG bytes, each pixel a `scale` by
+/// `scale` block.
+pub fn encode(item: &DrawableItem, scale: std::num::NonZeroU32) -> Result<Vec<u8>, PngError>;
 ```
 
-Returns bytes rather than writing a file, so a test can encode a frame and
-read the bytes back without a temporary file. `png.rs` is a file of its own
-because `nopng` is a dependency that `terminal.rs`, whose output needs no crate
-at all, does not take. `nopng` is added to `Cargo.toml` when this module is
-written, not before.
+Returns bytes rather than writing a file, so a test can encode an item and
+read the bytes back without a temporary file. It takes a `DrawableItem` and
+calls `draw` for every tick, so `export` and `draw` share the item
+resolution and the frames; a still is `nopng::encode_image`, a picture of
+length > 1 is `nopng::encode_animation`. `png.rs` is a file of its own
+because `nopng` is a dependency that `terminal.rs` does not take.
 
 ### `document.rs`
 
 ```rust
-/// The text of a minimal valid document, using `utul::FORMAT_VERSION`.
-pub fn new_document() -> String;
-
 /// Re-serialises a parsed document through `DisplayJson`, pretty-printed
 /// with a two-space indent and a trailing newline.
 pub fn format(document: &utul::Document) -> String;
 ```
 
-`new_document` does not touch the file system: whether to refuse an existing
+`new_document` is not written yet; when `utu new` is built it joins this
+file, and does not touch the file system: whether to refuse an existing
 file stays in `main.rs`. Reading `<FILE>` and writing the result back in
-place also stay in `main.rs`. `add` and `remove` join this file and not a new
-one, once the `Document` mutation in the utul feedback item exists.
+place also stay in `main.rs`. `add` and `remove` join this file and not a
+new one, once the `Document` mutation in the utul feedback item exists.
 
 ### What stays in `main.rs`
 
 Argument parsing with `noargs`, one function per command called after the
-matching `noargs::cmd(name)`, and the printing of each command's output and
-error. The `edit` subcommand's arm builds an `app::App` and hands the
-terminal to it. `main.rs` is the only file that mentions a command name.
+matching `noargs::cmd(name)`, the printing of each command's output and
+error, and the file system: reading and writing the document files, the
+temporary-file rename `write_in_place`, and the default export name. The
+`draw` command's `cells_as_text` (a `tuinix::Frame` to escape sequences) is
+here too, since only the binary prints. The `edit` subcommand's arm builds
+an `app::App` and hands the terminal to it. `main.rs` is the only file that
+mentions a command name.
 
 ## Alternatives
 
@@ -252,30 +265,29 @@ moving the edge into the binary's `app.rs`.
 
 ## Open questions
 
-- Does `terminal.rs` need to know about terminal colour (24-bit, 256-colour,
-  none)? Expected answer: the style is a parameter to `to_text`, so the
-  module stays pure and `main.rs` decides from the environment; if it turns
-  out the terminal only ever supports 24-bit, the question disappears.
-- Does `load.rs` need the `Loaded` wrapper at all, or can it return a
-  `utul::Library` plus the root `utul::Document`? Expected answer: the
-  wrapper, since `check` needs the root document and the library together.
 - Where does fitting an `utul::Frame` to the terminal size go? Expected answer:
   `main.rs`, because it needs the terminal size; if it grows it becomes a
   `terminal.rs` function taking the size as a parameter.
-- Does `frame.rs` resolve the item name, or the caller? Expected answer:
-  `frame.rs`, so every command resolves `-i` the same way.
-- Is `tuinix` a dependency of the library or only of the binary? Expected
-  answer: the library, because the editor's renderers paint a `tuinix::Frame`
-  and live in the library; `tuinix` pulls in `libc` and `unicode-width`,
-  which is acceptable for a crate that is mostly an editor.
 - When does an editor UI component move from `app.rs` into the library?
   Expected answer: never: components are written in the library from the
   start, and `app.rs` holds only terminal-edge code.
-- When the editor draws a document's picture into a `tuinix::Frame`, is the
-  `utul::Frame` → half-block cell conversion shared with `frame_text.rs`,
-  or done separately? Expected answer: shared; the per-cell two-pixel
-  computation is one function that both the text output and the editor's
-  cells call, so the two renderings of a picture cannot disagree.
+- Does `edit` keep the loaded library across a save, or reload after
+  writing? Expected answer: under `app.rs`, not the library, and it waits on
+  the `Document` mutation feedback item in `../utul`.
 
 ## Outcome
+
+The layout is the one the crate was built along: `lib.rs`, `load.rs`,
+`frame.rs`, `terminal.rs`, `png.rs` and `document.rs` under `src/`, plus
+`main.rs` with the commands. The one-shot commands (`spec`, `check`, `draw`,
+`fmt`, `export`) all follow it. Where the draft's names drifted, the code won:
+`frame.rs` is `DrawableItem`/`DrawError` rather than a `draw` function,
+`terminal.rs` is `to_terminal_frame` returning a `tuinix::Frame` (with
+`main.rs`'s `cells_as_text` for stdout) rather than `to_text`, `png.rs` is
+`encode(item, scale)` rather than `to_png(frame)`, and `load.rs` returns a
+`utul::Library` with no `Loaded` wrapper. `document.rs` has `format` only;
+`new_document` joins it with `utu new`. The editor's files (`edit_state.rs`,
+`edit_action.rs`, `edit_render.rs`, `edit_prompt.rs`) and `app.rs` are
+still to be written; the open questions on terminal fitting and the editor's
+save/reload stay as written.
 

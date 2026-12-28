@@ -32,9 +32,10 @@ side. The coding conventions are `../skills/sile-rust/`.
       deferred in the RFC. The RFC's open questions on `export` (its name
       and what a multi-tick picture becomes) are settled just before
       `export` is implemented.
-- [ ] Write an RFC for the `utu` module layout — which modules `src/` holds
+- [x] Write an RFC for the `utu` module layout — which modules `src/` holds
       and what each owns — following the sile-rust flat layout, and settle it
-      with the user.
+      with the user. Settled in `backlog/closed/20261226-rfc-module-layout.md`
+      after the five one-shot commands were built along it.
 - [x] Implement `utu fmt <FILE>...`: read each document and rewrite it in
       place through `DisplayJson`, pretty-printed, normalising shape. Done
       before the doodles so the converted files can be normalised with it.
