@@ -21,6 +21,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8641cccb5faf78ae78e33b819b4045c66e29f2737e8907ebe386540fe19ce87"
 
 [[package]]
+name = "nopng"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8b690267d76eca8d9a8ce1fc0118be427e57fbca6cbcc0c03ff2c2edb57201a"
+
+[[package]]
 name = "tuinix"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -35,6 +41,7 @@ version = "0.0.1"
 dependencies = [
  "noargs",
  "nojson",
+ "nopng",
  "tuinix",
  "utul",
 ]

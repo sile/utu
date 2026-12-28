@@ -58,7 +58,7 @@ then gives a way to look at a rendering; `export` uses the same drawing as
 3. `utu draw <FILE> [-i NAME] [-f|--full-block]` — Draws the item's frames
    in `timescale` order and prints them to stdout; see *`draw`* below for
    its settled behaviour.
-4. `utu export <FILE> [-i NAME] [--out PATH]` — Draws the item and writes
+4. `utu export <FILE> [-i NAME] [-o PATH]` — Draws the item and writes
    it as a PNG through `nopng`; see *`export`* below for its settled
    behaviour.
 
@@ -79,10 +79,10 @@ the output from the half block to the full block.
 
 ### `export`
 
-Settled in its own RFC: [20261228-rfc-export-png](20261228-rfc-export-png.md).
+Settled in its own RFC: [20261228-rfc-export-png](../closed/20261228-rfc-export-png.md).
 `export` is the command that writes a frame as a file: it resolves `-i` the
 same way `draw` does, draws every tick and writes it as a PNG through
-`nopng` (`--out`, default `<FILE>.png`): a picture of length 1 is a plain
+`nopng` (`-o`/`--out`, default `<NAME>@<FILE>.png`): a picture of length 1 is a plain
 PNG, one of length greater than 1 is an animated PNG with one frame per tick
 at `1 / timescale` seconds. There is no `--tick` flag: the duration of the
 picture decides the format.
@@ -182,7 +182,7 @@ that shape; a second writer in another tool would drift from it.
 **Name the exporter `png` rather than `export`.** `png` says exactly what it
 writes and does not promise formats it does not handle. `export` leaves room
 for other outputs later, but today it would be a promise with nothing behind
-it. Settled as `export`: see [20261228-rfc-export-png](20261228-rfc-export-png.md).
+it. Settled as `export`: see [20261228-rfc-export-png](../closed/20261228-rfc-export-png.md).
 
 ## Open questions
 

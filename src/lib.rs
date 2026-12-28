@@ -10,9 +10,11 @@
 mod document;
 mod frame;
 mod load;
+mod png;
 mod terminal;
 
 pub use document::format;
 pub use frame::{DrawError, DrawableItem};
 pub use load::{LoadError, load};
+pub use png::{PngError, encode as encode_png};
 pub use terminal::{TerminalCellStyle, to_terminal_frame};

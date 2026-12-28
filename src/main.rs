@@ -47,6 +47,13 @@ fn main() -> noargs::Result<()> {
     {
         return run_fmt(args);
     }
+    if noargs::cmd("export")
+        .doc("Export an item as a PNG or an animated PNG")
+        .take(&mut args)
+        .is_present()
+    {
+        return run_export(args);
+    }
 
     if let Some(help) = args.finish()? {
         print!("{help}");
@@ -160,6 +167,60 @@ fn cells_as_text(frame: &tuinix::Frame) -> Vec<u8> {
     out.into_bytes()
 }
 
+fn run_export(mut args: noargs::RawArgs) -> noargs::Result<()> {
+    // Options are taken before the positional argument, as in `draw`: `arg()`
+    // claims the first remaining token, so taking `<FILE>` first would let it
+    // swallow the value of `-i` or `-o`.
+    let item: String = noargs::opt("item")
+        .short('i')
+        .ty("NAME")
+        .doc("Item to export (default: main)")
+        .default("main")
+        .take(&mut args)
+        .then(|o| o.value().parse())?;
+    let out: Option<String> = noargs::opt("out")
+        .short('o')
+        .ty("PATH")
+        .doc("File to write (default: <NAME>@<FILE>.png)")
+        .take(&mut args)
+        .present_and_then(|o| o.value().parse())?;
+    let file: String = noargs::arg("<FILE>")
+        .doc("Document to export")
+        .example("main.json")
+        .take(&mut args)
+        .then(|a| a.value().parse())?;
+
+    if let Some(help) = args.finish()? {
+        print!("{help}");
+        return Ok(());
+    }
+
+    let path = utul::DocumentPath::new(file)
+        .ok_or("a path must be relative, and must not use `.` or `..`")?;
+    let name = utul::ItemName::new(path.clone(), item.clone())
+        .ok_or("an item name must not contain `@`")?;
+    let drawable = utu::DrawableItem::new(&name)?;
+    let bytes = utu::encode_png(&drawable)?;
+    let out = out.unwrap_or_else(|| default_export_path(&item, path.as_str()));
+    write_in_place(std::path::Path::new(&out), &bytes)
+        .map_err(|source| format!("cannot write `{out}`: {source}"))?;
+    Ok(())
+}
+
+/// The file `export` writes when `--out` is not given: `<item>@<file>.png`,
+/// where `<file>` is the document's file name with a `.json` suffix dropped.
+/// The directory stays in front, so a document in a subdirectory writes
+/// beside itself: `doodles/cat.json` exports `main` to
+/// `doodles/main@cat.png`.
+fn default_export_path(item: &str, file: &str) -> String {
+    let (dir, name) = match file.rfind('/') {
+        Some(at) => (&file[..=at], &file[at + 1..]),
+        None => ("", file),
+    };
+    let stem = name.strip_suffix(".json").unwrap_or(name);
+    format!("{dir}{item}@{stem}.png")
+}
+
 fn run_fmt(mut args: noargs::RawArgs) -> noargs::Result<()> {
     // A positional array: one required `<FILE>` taken with `then`, followed
     // by an `[FILE]...` loop over `present_and_then`. The `<>` / `[]` / `...`
@@ -212,21 +273,21 @@ fn format_file(file: &str) -> Result<(), String> {
     let document = utul::Document::parse(path.clone(), &text)
         .map_err(|source| format!("`{}`: {source}", path.as_str()))?;
     let formatted = utu::format(&document);
-    write_in_place(target, &formatted)
+    write_in_place(target, formatted.as_bytes())
         .map_err(|source| format!("cannot write `{}`: {source}", path.as_str()))?;
     Ok(())
 }
 
-/// Writes `text` to `target` through a temporary file beside it and a
+/// Writes `bytes` to `target` through a temporary file beside it and a
 /// rename, so that `target` is either the old file or the whole new one.
-fn write_in_place(target: &std::path::Path, text: &str) -> std::io::Result<()> {
+fn write_in_place(target: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     let dir = target.parent().unwrap_or_else(|| std::path::Path::new("."));
     let name = target
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("document");
-    let temp = dir.join(format!(".{name}.utu-fmt.tmp"));
-    if let Err(error) = std::fs::write(&temp, text) {
+        .unwrap_or("output");
+    let temp = dir.join(format!(".{name}.utu-write.tmp"));
+    if let Err(error) = std::fs::write(&temp, bytes) {
         let _ = std::fs::remove_file(&temp);
         return Err(error);
     }

@@ -60,10 +60,11 @@ side. The coding conventions are `../skills/sile-rust/`.
       `Library::resolve_item` and `Item::as_*`.
 - [x] Settle `export`'s details (a picture of length > 1 is an animated
       PNG, otherwise a plain PNG; the command is `export`), in
-      `backlog/open/20261228-rfc-export-png.md`.
-- [ ] Implement `utu export <FILE> [-i NAME] [--out PATH]`: draw every
+      `backlog/closed/20261228-rfc-export-png.md`.
+- [x] Implement `utu export <FILE> [-i NAME] [-o PATH]`: draw every
       tick of the item and write it as a PNG (`png.rs`); an animated PNG
-      when the duration is greater than 1.
+      when the duration is greater than 1. The default output name is
+      `<NAME>@<FILE>.png`, settled while implementing.
 
 ## Notes
 

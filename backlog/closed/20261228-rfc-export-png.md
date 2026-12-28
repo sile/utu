@@ -1,7 +1,7 @@
 # RFC: What `utu export` does
 
 The settled behaviour of the `utu export` subcommand, the fourth of the four
-commands built first (see [20261226-rfc-subcommands](20261226-rfc-subcommands.md)).
+commands built first (see `20261226-rfc-subcommands`).
 It fixes the name, what a multi-tick picture becomes and where the file goes.
 
 ## Motivation
@@ -24,7 +24,7 @@ open the same way: `export` promises formats, `png` names the one it writes.
 ### Arguments
 
 ```
-utu export <FILE> [-i NAME] [--out PATH]
+utu export <FILE> [-i NAME] [-o PATH]
 ```
 
 - `-i NAME`, `--item NAME` — the item to export, the same option `draw` takes,
@@ -32,10 +32,14 @@ utu export <FILE> [-i NAME] [--out PATH]
   `Library::resolve_item`, a rendering with its palettes, a picture with the
   default colours). The name is resolved in `frame.rs`, so `draw` and `export`
   cannot disagree about which item they mean.
-- `--out PATH` — the file to write. Without it the file is `<FILE>.png`: the
-  document path with `.json` replaced by `.png` when it ends in `.json`, and
-  `.png` appended otherwise. Writing over an existing file is allowed, as
-  `fmt` rewrites a file in place.
+- `-o PATH`, `--out PATH` — the file to write. Without it the file is
+  `<NAME>@<FILE>.png`: the item's local name, `@`, the document's file name
+  with a `.json` suffix dropped, and `.png`. The directory is kept in front,
+  so `doodles/cat.json` with `main` writes `doodles/main@cat.png` beside it.
+  The item name is in the file name so that a document holding several items
+  does not overwrite one export with the next, and the document name is kept
+  so that the same item name from several documents stays apart.
+  Writing over an existing file is allowed, as `fmt` rewrites a file in place.
 - No `--tick`, no `--animation`, no `--size`, no `--scale`. Whether the file
   is a still PNG or an animated PNG is decided by the picture itself (see
   *What is written*), not by a flag: a still picture is written tick 0, and a
@@ -117,10 +121,9 @@ picture that has a duration is already one file as an APNG, which every
 browser and most viewers play.
 
 **`--out` required.** `export doodle.json` would fail without a name, and the
-caller would have to spell a default. An optional `--out` with `<FILE>.png`
-as the default lets `export doodle.json` do the obvious thing and still lets
-`--out` put the file elsewhere; the name is the document's, not the item's,
-so it does not change with `-i`.
+caller would have to spell a default. An optional `--out` with
+`<NAME>@<FILE>.png` as the default lets `export doodle.json` do the obvious
+thing and still lets `--out` put the file elsewhere.
 
 **The name `png`.** `png` says exactly what is written and leaves nothing
 unsaid. `export` is the wider word and `--out` names the file anyway; if a
@@ -141,11 +144,17 @@ avoid.
 
 - The wording of `export`'s errors. As with `draw`, the error's own `Display`
 is printed until the wording is settled separately.
-- Should the default output name be `<FILE>.png` or `<item name>.png`, as
-  `baya_export` names it after the image? Expected answer: `<FILE>.png`, so
-  the name does not depend on `-i`.
 - Does a second output format need a flag (`--format`) or a second command?
   Expected answer: a second command, which is why the command is named
   `export` and not `png`.
 
 ## Outcome
+
+Implemented in `src/png.rs` (`PngError`, `encode`) and `main.rs`'s
+`run_export`, with `tests/export.rs`. The default output name is
+`<NAME>@<FILE>.png` (settled while implementing, after `<FILE>.png` was
+proposed), `--out` has the short `-o`, transparent pixels are written with
+their alpha as drawn, a still is `nopng::encode_image` and a picture of
+length > 1 is `nopng::encode_animation` at `1 / timescale` seconds with
+`PlayCount::Infinite`. The open question on a second format is left as
+written.
