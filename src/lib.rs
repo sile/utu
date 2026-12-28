@@ -8,12 +8,14 @@
 #![forbid(unsafe_code)]
 
 mod document;
+mod edit_state;
 mod frame;
 mod load;
 mod png;
 mod terminal;
 
 pub use document::format;
+pub use edit_state::{EditState, EditStateError};
 pub use frame::{DrawError, DrawableItem};
 pub use load::{LoadError, load};
 pub use png::{PngError, encode as encode_png};

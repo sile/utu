@@ -18,7 +18,7 @@ utul's backlog, not this repository). Every step before it does not need it.
 
 ## Steps
 
-- [ ] Add `edit_state.rs` to the library: `EditState` holds the root
+- [x] Add `edit_state.rs` to the library: `EditState` holds the root
       document (read with `Document::parse`, only the root), the `Library`
       built by `load.rs` for the check, the edited sprite's name and its
       grid (`SpritePixels` copied out of the document), the cursor position
