@@ -1,11 +1,10 @@
 //! Painting [`EditState`] onto a `tuinix::Frame`.
 //!
 //! [`EditScreen`] is the whole screen for one size: it lays out the canvas,
-//! the legend, the status line and the message line, and gives back the
-//! frame and the cursor position to pass to `Frame::render`. It is a pure
-//! value apart from the state it borrows, so the layout is tested without a
-//! terminal. This module so far has the canvas, the part the sprite is drawn
-//! on; the legend, the status line and the message line come later.
+//! the status line and the message line, and gives back the frame and the
+//! cursor position to pass to `Frame::render`. It is a pure value apart from
+//! the state it borrows, so the layout is tested without a terminal. The
+//! legend is not drawn yet.
 
 use crate::edit_state::EditState;
 
@@ -18,6 +17,12 @@ const BLANK: char = '⬜';
 /// How many terminal columns a cell takes: `⬛` and `⬜` are both two
 /// columns wide.
 const CELL_WIDTH: usize = 2;
+
+/// How many rows the lower bands take: the status line and the message line.
+const BANDS_ROWS: usize = 2;
+
+/// The style of the status line: reverse video over the whole row.
+const STATUS_STYLE: tuinix::Style = tuinix::Style::new().reverse();
 
 /// One screen of the editor for a given terminal size.
 ///
@@ -41,12 +46,14 @@ impl<'state> EditScreen<'state> {
         self.size
     }
 
-    /// Paints every part of the screen.
-    ///
-    /// Only the canvas is painted so far; the legend, the status line and
-    /// the message line come later.
+    /// Paints every part of the screen: the canvas at the top, the status
+    /// line and the message line at the bottom.
     pub fn frame(&self) -> tuinix::Frame {
-        self.canvas()
+        let mut frame = tuinix::Frame::new(self.size);
+        self.paint_canvas(&mut frame);
+        self.paint_status_line(&mut frame);
+        self.paint_message_line(&mut frame);
+        frame
     }
 
     /// Paints the canvas: the sprite centred on the space above the lower
@@ -56,8 +63,7 @@ impl<'state> EditScreen<'state> {
     /// The sprite is centred rounding down where the space left over is odd.
     /// A cell is drawn as `⬛` (ink) or `⬜` (blank), two terminal columns
     /// wide.
-    fn canvas(&self) -> tuinix::Frame {
-        let mut frame = tuinix::Frame::new(self.size);
+    fn paint_canvas(&self, frame: &mut tuinix::Frame) {
         let canvas = self.canvas_size();
         let origin = sprite_origin(self.state.size(), canvas);
         let style = tuinix::Style::new();
@@ -81,8 +87,43 @@ impl<'state> EditScreen<'state> {
                 frame.put_char(at, ch);
             }
         }
-        frame
     }
+
+    /// Paints the status line, one row above the message line, in reverse
+    /// video across the whole width: the item's name, the path, the cursor's
+    /// row and column (1-based) in the `[path:row:col]` style, and a `*`
+    /// while there are unsaved changes.
+    ///
+    /// The text is cut at the right edge, and the reverse video is padded
+    /// across the width so the row reads as a bar.
+    fn paint_status_line(&self, frame: &mut tuinix::Frame) {
+        if frame.size().rows < BANDS_ROWS {
+            return;
+        }
+        let row = frame.size().rows - BANDS_ROWS;
+        let path = self.state.sprite().path().as_str();
+        let name = self.state.sprite().local_name();
+        let x = self.state.x() + 1;
+        let y = self.state.y() + 1;
+        let dirty = if self.state.is_dirty() { "*" } else { "" };
+        let text = format!("[{path}:{y}:{x}] {name}{dirty}");
+        let width = frame.size().cols;
+        let mut at = tuinix::Position { row, col: 0 };
+        for c in text.chars().take(width) {
+            let ch =
+                tuinix::Char::new(c, 1, STATUS_STYLE).expect("a status glyph is not a control");
+            at = frame.put_char(at, ch);
+        }
+        while at.col < width {
+            let ch = tuinix::Char::new(' ', 1, STATUS_STYLE)
+                .expect("a space is not a control character");
+            at = frame.put_char(at, ch);
+        }
+    }
+
+    /// Paints the message line, the bottom row: empty when there is nothing
+    /// to say. The save prompt and write failures are painted here later.
+    fn paint_message_line(&self, _frame: &mut tuinix::Frame) {}
 
     /// The position of the cursor cell on the screen, for the terminal
     /// cursor to sit on, or `None` when it is clipped away or the sprite
@@ -101,10 +142,12 @@ impl<'state> EditScreen<'state> {
         fits.then_some(position)
     }
 
-    /// The size of the canvas: everything above the lower bands. The bands
-    /// are not drawn yet, so for now it is the whole screen.
+    /// The size of the canvas: everything above the lower bands.
     fn canvas_size(&self) -> tuinix::Size {
-        self.size
+        tuinix::Size {
+            rows: self.size.rows.saturating_sub(BANDS_ROWS),
+            cols: self.size.cols,
+        }
     }
 }
 

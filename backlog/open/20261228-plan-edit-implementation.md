@@ -42,12 +42,18 @@ utul's backlog, not this repository). Every step before it does not need it.
       other than Ctrl-C, other keys and mouse input give `None`. Tests
       resolve keys and check that other keys and mouse input give `None`,
       and that applying an action moves and toggles the state.
-- [ ] Add the screen's other parts to `edit_render.rs`: the legend in the
-      `kk` format (`│` rows for the keys and a bottom `└` border with `Esc`)
-      in the top-right corner, not drawn when it does not fit; the status
-      line (`[path:row:col]`, item name, `*` when dirty, reverse video); the
-      message line with a message or the save prompt. Tests cover the line
-      contents and the legend fitting or not.
+- [x] Add the status line and the message line to `edit_render.rs`: the
+      canvas shrinks by the two lower rows; the status line is the second
+      row from the bottom, reverse video across the width, holding
+      `[path:col:line]`, the item's local name and `*` when dirty (row and
+      column 1-based, cut at the right edge); the message line is the bottom
+      row, blank for now (the save prompt and write failures come here).
+      Tests cover the status line's contents, the cut at a narrow screen,
+      the 1-based position and the dirty mark, and the empty message line.
+- [ ] Add the legend to `edit_render.rs`: in the `kk` format (`│` rows for
+      the keys and a bottom `└` border with `Esc`) in the top-right corner,
+      not drawn when the screen cannot hold it whole. Tests cover the legend
+      fitting or not.
 - [ ] Add `edit_prompt.rs`: the save prompt for an unsaved quit
       (`Save` / `Discard` / `Cancel`) and its resolver from `tuinix::Input`
       (`y`, `n`, `Esc`). Tests cover its three answers.
