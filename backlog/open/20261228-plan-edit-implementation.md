@@ -1,0 +1,94 @@
+# Plan: Implement the first-cut `utu edit`
+
+## Goal
+
+`utu edit <FILE> [-i NAME]` is built and working: it opens a document's
+`sprite` in a TUI over `tuinix`, shows the cells as `⬛`/`⬜` on a canvas
+centred over the legend, status line and message line, moves the cursor by
+keys and by a left click, toggles a cell with `Space`, asks before quitting
+with unsaved changes, and saves the changed document back through the same
+pretty-printed `DisplayJson` write `fmt` does. The RFC is
+[20261228-rfc-edit.md](20261228-rfc-edit.md); the details the RFC leaves
+small are settled here, as the implementation goes.
+
+The design is the RFC's. Saving needs to put a changed item back into a
+`utul::Document`, which utul 0.0.2 has no method for yet: the save step waits
+on utul's own feedback item `20261226-feedback-120642.md` (it lives in
+utul's backlog, not this repository). Every step before it does not need it.
+
+## Steps
+
+- [ ] Add `edit_state.rs` to the library: `EditState` holds the root
+      document (read with `Document::parse`, only the root), the `Library`
+      built by `load.rs` for the check, the edited sprite's name and its
+      grid (`SpritePixels` copied out of the document), the cursor position
+      and the dirty flag. It moves the cursor within the grid, toggles the
+      cell under it (which makes it dirty), refuses to move on a 0 by 0
+      sprite, and gives the grid and the cursor out for rendering. Unit
+      tests in `tests/edit_state.rs` cover moving, the edge clamping,
+      toggling and the dirty flag.
+- [ ] Add `edit_render.rs`: a pure function from `&EditState` and a
+      `tuinix::Size` to a `tuinix::Frame`, drawing the canvas with the
+      sprite centred (or clipped at the top-left when it is larger), each
+      cell `⬛`/`⬜` two terminal columns wide, and a function that gives the
+      screen position of the cursor cell for `frame.render`. Tests compare
+      the frame's characters at the centred position, the clipped case and
+      the 0 by 0 sprite.
+- [ ] Add `edit_action.rs`: `EditAction` (`MoveLeft`, `MoveRight`, `MoveUp`,
+      `MoveDown`, `CursorTo`, `Toggle`, `Save`, `Quit`, `CtrlC`) and a
+      resolver from a `tuinix::Input` to an action or `None`: the arrows and
+      `p`/`n`/`b`/`f` move, `Space` toggles, `s` saves, `q` and `Ctrl-C` quit.
+      Tests resolve keys and check that other keys and mouse input give
+      `None`.
+- [ ] Add the screen's other parts to `edit_render.rs`: the legend in the
+      `kk` format (`│` rows for the keys and a bottom `└` border with `Esc`)
+      in the top-right corner, not drawn when it does not fit; the status
+      line (`[path:row:col]`, item name, `*` when dirty, reverse video); the
+      message line with a message or the save prompt. Tests cover the line
+      contents and the legend fitting or not.
+- [ ] Add `edit_prompt.rs`: the save prompt for an unsaved quit
+      (`Save` / `Discard` / `Cancel`) and its resolver from `tuinix::Input`
+      (`y`, `n`, `Esc`). Tests cover its three answers.
+- [ ] Add `app.rs` in the binary and the `edit` subcommand in `main.rs`:
+      `main.rs` parses `<FILE>` and `-i` (with no `-i` the first sprite of
+      the root is picked, as the RFC says), builds the state, and hands
+      the terminal to `app.rs`; `app.rs` owns
+      `TerminalDriver`, `InputDecoder`, raw mode, the poll loop, resize, and
+      `frame.render(&prev, cursor)`, and quits on `q`/`Ctrl-C` (with the
+      prompt when dirty). Errors opening the file or resolving `-i` are
+      printed to stderr with a non-zero exit before the terminal is taken.
+- [ ] Add mouse support to `app.rs`: `enable_mouse_reporting` after taking
+      the terminal (a failure goes on the message line), and a left press
+      inside the canvas resolved to a cell of the sprite (halving the
+      column after the canvas origin) turned into `EditAction::CursorTo`;
+      other buttons, the wheel, clicks outside the canvas and drags are
+      ignored.
+- [ ] Add saving: build the changed document, write it through
+      `document.rs`'s `format` to a temporary file and rename it, show a
+      write failure on the message line and stay dirty. Waits on utul's
+      feedback item `20261226-feedback-120642.md` for
+      `Document::replace_item` (or mutable access). `s` on an unchanged
+      document writes nothing.
+- [ ] Check the whole thing by hand against `doodles/cat.json` and
+      `doodles/suicame.json` in a terminal: open, move with keys and click,
+      toggle, save, reopen with `check` and `draw`, and quit with and
+      without unsaved changes; run `cargo fmt --check`, `cargo clippy
+      --all-targets`, `cargo test` and the rustdoc warnings check.
+
+## Notes
+
+- The RFC leaves the small details to the implementation: the exact legend
+  rows, the message text, the prompt's wording, the status line's order, and
+  the cursor position function. Settle each as the step that needs it is
+  written, and update the RFC only if a detail changes its shape.
+- `EditState` holds the sprite's cells as its own value (copied out of the
+  `Sprite`), because utul gives no `&mut` to an item; the save step is the
+  only one that needs utul to take the changed sprite back.
+- The library is built by `load.rs` from the root path, so the editor
+  checks the document the same way `check` does; only the root document is
+  written back.
+- Cut the mouse step first if the plan turns out too big: the first cut is
+  usable from the keyboard alone.
+
+## Outcome
+
