@@ -5,8 +5,8 @@
 `utu edit <FILE> [-i NAME]` is built and working: it opens a document's
 `sprite` in a TUI over `tuinix`, shows the cells as `⬛`/`⬜` on a canvas
 centred over the legend, status line and message line, moves the cursor by
-keys and by a left click, toggles a cell with `Space`, asks before quitting
-with unsaved changes, and saves the changed document back through the same
+keys and by a left click, toggles a cell with `Space`, and saves the changed
+document back through the same
 pretty-printed `DisplayJson` write `fmt` does. The RFC is
 [20261228-rfc-edit.md](20261228-rfc-edit.md); the details the RFC leaves
 small are settled here, as the implementation goes.
@@ -47,7 +47,7 @@ utul's backlog, not this repository). Every step before it does not need it.
       row from the bottom, reverse video across the width, holding
       `[path:col:line]`, the item's local name and `*` when dirty (row and
       column 1-based, cut at the right edge); the message line is the bottom
-      row, blank for now (the save prompt and write failures come here).
+      row, blank for now (write failures come here).
       Tests cover the status line's contents, the cut at a narrow screen,
       the 1-based position and the dirty mark, and the empty message line.
 - [x] Add the legend to `edit_render.rs`: in the `kk` format (`│` rows for
@@ -64,16 +64,13 @@ utul's backlog, not this repository). Every step before it does not need it.
       with `unicode-width` (a new dependency), since tuinix trusts the
       width it is given; the legend needs the whole screen, not just the
       canvas, to hold it.
-- [ ] Add `edit_prompt.rs`: the save prompt for an unsaved quit
-      (`Save` / `Discard` / `Cancel`) and its resolver from `tuinix::Input`
-      (`y`, `n`, `Esc`). Tests cover its three answers.
 - [ ] Add `app.rs` in the binary and the `edit` subcommand in `main.rs`:
       `main.rs` parses `<FILE>` and `-i` (with no `-i` the first sprite of
       the root is picked, as the RFC says), builds the state, and hands
       the terminal to `app.rs`; `app.rs` owns
       `TerminalDriver`, `InputDecoder`, raw mode, the poll loop, resize, and
-      `frame.render(&prev, cursor)`, and quits on `q`/`Ctrl-C` (with the
-      prompt when dirty). Errors opening the file or resolving `-i` are
+      `frame.render(&prev, cursor)`, and quits on `q`/`Ctrl-C` at once,
+      without asking to save. Errors opening the file or resolving `-i` are
       printed to stderr with a non-zero exit before the terminal is taken.
 - [ ] Add mouse support to `app.rs`: `enable_mouse_reporting` after taking
       the terminal (a failure goes on the message line), and a left press
@@ -90,15 +87,18 @@ utul's backlog, not this repository). Every step before it does not need it.
 - [ ] Check the whole thing by hand against `doodles/cat.json` and
       `doodles/suicame.json` in a terminal: open, move with keys and click,
       toggle, save, reopen with `check` and `draw`, and quit with and
-      without unsaved changes; run `cargo fmt --check`, `cargo clippy
-      --all-targets`, `cargo test` and the rustdoc warnings check.
+      without unsaved changes (no prompt either way); run
+      `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` and
+      the rustdoc warnings check.
 
 ## Notes
 
 - The RFC leaves the small details to the implementation: the exact legend
-  rows, the message text, the prompt's wording, the status line's order, and
-  the cursor position function. Settle each as the step that needs it is
-  written, and update the RFC only if a detail changes its shape.
+  rows, the message text, the status line's order, and the cursor position
+  function. Settle each as the step that needs it is written, and update
+  the RFC only if a detail changes its shape.
+- Quitting does not ask to save: `q` and `Ctrl-C` quit at once and unsaved
+  changes are lost. There is no `edit_prompt.rs`.
 - `EditState` holds the sprite's cells as its own value (copied out of the
   `Sprite`), because utul gives no `&mut` to an item; the save step is the
   only one that needs utul to take the changed sprite back.
