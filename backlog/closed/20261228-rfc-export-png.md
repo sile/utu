@@ -24,7 +24,7 @@ open the same way: `export` promises formats, `png` names the one it writes.
 ### Arguments
 
 ```
-utu export <FILE> [-i NAME] [-o PATH]
+utu export <FILE> [-i NAME] [-o PATH] [-s N]
 ```
 
 - `-i NAME`, `--item NAME` — the item to export, the same option `draw` takes,
@@ -40,7 +40,13 @@ utu export <FILE> [-i NAME] [-o PATH]
   does not overwrite one export with the next, and the document name is kept
   so that the same item name from several documents stays apart.
   Writing over an existing file is allowed, as `fmt` rewrites a file in place.
-- No `--tick`, no `--animation`, no `--size`, no `--scale`. Whether the file
+- `-s N`, `--scale N` — the block size: every pixel is written as an `N` by
+  `N` block of copies of itself, so a small picture comes out large enough to
+  look at. The default is 8 (`--scale 8`), since a pixel-by-pixel PNG of a
+  32 pixel doodle is too small to see. `N` is a non-zero `u32`: `--scale 0`
+  is an error and writes nothing. Scaling is nearest-neighbour (no blending),
+  and a transparent pixel stays transparent.
+- No `--tick`, no `--animation`, no `--size`. Whether the file
   is a still PNG or an animated PNG is decided by the picture itself (see
   *What is written*), not by a flag: a still picture is written tick 0, and a
   picture of several ticks is written whole as an animated PNG.
@@ -68,7 +74,9 @@ reports the mismatch rather than writing a file a decoder would reject.
 
 The frames are written as they are drawn: transparent pixels stay transparent
 (the PNG's alpha channel is the frame's), a pixel with `a > 0` keeps its `r`,
-`g`, `b` and `a` unblended, and the frame is not scaled.
+`g`, `b` and `a` unblended, and each pixel is repeated into the `--scale`
+block (default 8) by nearest neighbour, so the written size is the frame's
+size times the scale.
 
 `png.rs` returns the bytes and `main.rs` writes them to `PATH`; `main.rs`
 writes the file through a temporary file in the same directory and a rename,
@@ -150,8 +158,10 @@ is printed until the wording is settled separately.
 
 ## Outcome
 
-Implemented in `src/png.rs` (`PngError`, `encode`) and `main.rs`'s
-`run_export`, with `tests/export.rs`. The default output name is
+Implemented in `src/png.rs` (`PngError`, `encode` taking `scale:
+NonZeroU32`) and `main.rs`'s `run_export`, with `tests/export.rs`.
+`--scale`/`-s` was added after the rest, default 8, scaling each pixel into
+an N by N block. The default output name is
 `<NAME>@<FILE>.png` (settled while implementing, after `<FILE>.png` was
 proposed), `--out` has the short `-o`, transparent pixels are written with
 their alpha as drawn, a still is `nopng::encode_image` and a picture of

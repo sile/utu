@@ -62,15 +62,18 @@ fn a_still_is_written_as_a_plain_png_with_the_default_name() {
         "a PNG signature"
     );
     let image = nopng::decode_image(&bytes).expect("the PNG decodes");
-    assert_eq!(image.width.get(), 2);
-    assert_eq!(image.height.get(), 2);
+    // Each pixel is an 8 by 8 block by default, so 2 by 2 becomes 16 by 16.
+    assert_eq!(image.width.get(), 16);
+    assert_eq!(image.height.get(), 16);
     assert_eq!(image.pixel_format, nopng::PixelFormat::Rgba8);
     // The top-left pixel is black and the rest transparent, kept as drawn:
     // a blank cell is fully transparent, and the alpha is written as it is.
-    assert_eq!(
-        image.pixels,
-        vec![0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    );
+    let pixel = &image.pixels[0..4];
+    assert_eq!(pixel, &[0, 0, 0, 255]);
+    let right_top = &image.pixels[(8 * 4)..(8 * 4 + 4)];
+    assert_eq!(right_top, &[0, 0, 0, 0]);
+    let below = &image.pixels[(16 * 8) * 4..(16 * 8) * 4 + 4];
+    assert_eq!(below, &[0, 0, 0, 0]);
 }
 
 #[test]
@@ -89,7 +92,12 @@ fn transparent_pixels_are_written_with_alpha_zero() {
     )
     .expect("reformat to RGBA8");
     let alphas: Vec<u8> = rgba.chunks(4).map(|p| p[3]).collect();
-    assert_eq!(alphas, vec![255, 0, 0, 0]);
+    // 2 by 2 pixels at 8 by 8 each: the top-left block opaque, the rest not.
+    assert_eq!(alphas[0], 255);
+    assert_eq!(alphas[7], 255);
+    assert_eq!(alphas[8], 0);
+    assert_eq!(alphas[16 * 8], 0);
+    assert_eq!(alphas.len(), 16 * 16);
 }
 
 #[test]
@@ -112,6 +120,54 @@ fn a_multi_tick_picture_is_written_as_an_animated_png() {
     for frame in &animation.frames {
         assert_eq!(frame.delay, expected_delay);
     }
+}
+
+#[test]
+fn the_scale_option_sets_the_block_size() {
+    write("scaled.json", transparent_doc());
+    let path = scratch_dir().join("scaled_out.png");
+    let _ = std::fs::remove_file(&path);
+
+    let output = export(&["--scale", "3", "--out", "scaled_out.png", "scaled.json"]);
+
+    assert!(output.status.success(), "output: {output:?}");
+    let bytes = std::fs::read(&path).expect("read the PNG");
+    let image = nopng::decode_image(&bytes).expect("the PNG decodes");
+    assert_eq!(image.width.get(), 6);
+    assert_eq!(image.height.get(), 6);
+    // Pixel (2, 0) is in the top-left pixel's 3 by 3 block and is opaque;
+    // pixel (3, 0) is the next pixel's block and is transparent.
+    assert_eq!(&image.pixels[(2 * 4)..(2 * 4 + 4)], &[0, 0, 0, 255]);
+    assert_eq!(&image.pixels[(3 * 4)..(3 * 4 + 4)], &[0, 0, 0, 0]);
+}
+
+#[test]
+fn the_short_s_option_is_the_same_as_scale() {
+    write("shortscale.json", transparent_doc());
+    let path = scratch_dir().join("short_scale.png");
+    let _ = std::fs::remove_file(&path);
+
+    let output = export(&["-s", "2", "-o", "short_scale.png", "shortscale.json"]);
+
+    assert!(output.status.success(), "output: {output:?}");
+    let bytes = std::fs::read(&path).expect("read the PNG");
+    let image = nopng::decode_image(&bytes).expect("the PNG decodes");
+    assert_eq!(image.width.get(), 4);
+    assert_eq!(image.height.get(), 4);
+}
+
+#[test]
+fn a_scale_of_zero_is_an_error_and_writes_nothing() {
+    write("zeroscale.json", transparent_doc());
+    let path = scratch_dir().join("zero_scale.png");
+    let _ = std::fs::remove_file(&path);
+
+    let output = export(&["-s", "0", "-o", "zero_scale.png", "zeroscale.json"]);
+
+    assert!(!output.status.success());
+    assert!(!path.exists(), "no file is written");
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
+    assert!(stderr.contains("scale"), "stderr: {stderr}");
 }
 
 #[test]

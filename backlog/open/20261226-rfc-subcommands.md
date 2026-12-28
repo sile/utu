@@ -58,9 +58,9 @@ then gives a way to look at a rendering; `export` uses the same drawing as
 3. `utu draw <FILE> [-i NAME] [-f|--full-block]` — Draws the item's frames
    in `timescale` order and prints them to stdout; see *`draw`* below for
    its settled behaviour.
-4. `utu export <FILE> [-i NAME] [-o PATH]` — Draws the item and writes
-   it as a PNG through `nopng`; see *`export`* below for its settled
-   behaviour.
+4. `utu export <FILE> [-i NAME] [-o PATH] [-s N]` — Draws the item and
+   writes it as a PNG through `nopng`, each pixel an `N` by `N` block
+   (default 8); see *`export`* below for its settled behaviour.
 
 `fmt` is not one of the four: it is built just before the doodles are
 converted (see *Deferred: the editor, and other candidates* below), so that
@@ -84,7 +84,8 @@ Settled in its own RFC: [20261228-rfc-export-png](../closed/20261228-rfc-export-
 same way `draw` does, draws every tick and writes it as a PNG through
 `nopng` (`-o`/`--out`, default `<NAME>@<FILE>.png`): a picture of length 1 is a plain
 PNG, one of length greater than 1 is an animated PNG with one frame per tick
-at `1 / timescale` seconds. There is no `--tick` flag: the duration of the
+at `1 / timescale` seconds, each pixel scaled to an `N` by `N` block
+(`-s`/`--scale`, default 8). There is no `--tick` flag: the duration of the
 picture decides the format.
 
 ### Deferred: the editor, and other candidates

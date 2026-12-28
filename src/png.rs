@@ -68,11 +68,12 @@ impl From<DrawError> for PngError {
 /// A picture of length 0 has no tick to draw, so it is the `TickPastEnd` error
 /// `draw` gives.
 ///
-/// The pixels are written as drawn: a transparent pixel stays transparent
-/// (the alpha channel is the frame's own), and nothing is premultiplied or
-/// scaled.
+/// Every pixel is written as a `scale` by `scale` block of copies of itself,
+/// so a small picture comes out large enough to look at; a transparent pixel
+/// stays transparent (the alpha channel is the frame's own), and nothing is
+/// premultiplied or blended.
 ///
-pub fn encode(item: &DrawableItem) -> Result<Vec<u8>, PngError> {
+pub fn encode(item: &DrawableItem, scale: std::num::NonZeroU32) -> Result<Vec<u8>, PngError> {
     let duration = item.duration().get();
     if duration == 0 {
         let error = item.draw(0).expect_err("a picture of length 0 has no tick");
@@ -81,11 +82,13 @@ pub fn encode(item: &DrawableItem) -> Result<Vec<u8>, PngError> {
     if duration == 1 {
         let frame = item.draw(0)?;
         let (width, height) = non_zero_size(&frame, 0)?;
+        let (width, height) = scaled_size(width, height, scale, 0)?;
+        let pixels = scaled_rgba8(&frame, width, height, scale);
         let image = nopng::Image {
             width,
             height,
             pixel_format: nopng::PixelFormat::Rgba8,
-            pixels: pixels_rgba8(&frame),
+            pixels,
         };
         return nopng::encode_image(&image).map_err(|error| PngError::Encode(Box::new(error)));
     }
@@ -109,12 +112,12 @@ pub fn encode(item: &DrawableItem) -> Result<Vec<u8>, PngError> {
             }
             _ => size = Some((width, height)),
         }
-        frames.push(nopng::Frame {
-            pixels: pixels_rgba8(&frame),
-            delay,
-        });
+        let (width, height) = scaled_size(width, height, scale, tick)?;
+        let pixels = scaled_rgba8(&frame, width, height, scale);
+        frames.push(nopng::Frame { pixels, delay });
     }
     let (width, height) = size.expect("duration is at least 2, so there are frames");
+    let (width, height) = scaled_size(width, height, scale, 0)?;
     let animation = nopng::Animation {
         width,
         height,
@@ -145,12 +148,53 @@ fn non_zero_size(
     }
 }
 
-/// The frame's pixels as `nopng` RGBA8, row by row: `r`, `g`, `b`, `a` with
-/// the channels kept as utul drew them.
-fn pixels_rgba8(frame: &utul::Frame) -> Vec<u8> {
-    let mut pixels = Vec::with_capacity(frame.pixels.len() * 4);
-    for pixel in &frame.pixels {
-        pixels.extend_from_slice(&[pixel.r, pixel.g, pixel.b, pixel.a]);
+/// The scaled size of a frame: `width` and `height` each times `scale`, or
+/// `FrameSize` when the product does not fit in an image.
+fn scaled_size(
+    width: std::num::NonZeroU32,
+    height: std::num::NonZeroU32,
+    scale: std::num::NonZeroU32,
+    tick: u32,
+) -> Result<(std::num::NonZeroU32, std::num::NonZeroU32), PngError> {
+    let width = width.checked_mul(scale).ok_or(PngError::FrameSize {
+        tick,
+        width: u32::MAX,
+        height: 0,
+    })?;
+    let height = height.checked_mul(scale).ok_or(PngError::FrameSize {
+        tick,
+        width: 0,
+        height: u32::MAX,
+    })?;
+    Ok((width, height))
+}
+
+/// The frame's pixels as `nopng` RGBA8, each one repeated into a `scale` by
+/// `scale` block, at the scaled size `width` by `height`. The channels are
+/// kept as utul drew them, so a transparent pixel stays transparent.
+fn scaled_rgba8(
+    frame: &utul::Frame,
+    width: std::num::NonZeroU32,
+    height: std::num::NonZeroU32,
+    scale: std::num::NonZeroU32,
+) -> Vec<u8> {
+    let scale = scale.get() as usize;
+    let width = width.get() as usize;
+    let height = height.get() as usize;
+    let mut pixels = Vec::with_capacity(width * height * 4);
+    let mut row = Vec::with_capacity(width * 4);
+    for y in 0..frame.height as usize {
+        let source = &frame.pixels[y * frame.width as usize..(y + 1) * frame.width as usize];
+        row.clear();
+        for pixel in source {
+            let block = [pixel.r, pixel.g, pixel.b, pixel.a];
+            for _ in 0..scale {
+                row.extend_from_slice(&block);
+            }
+        }
+        for _ in 0..scale {
+            pixels.extend_from_slice(&row);
+        }
     }
     pixels
 }

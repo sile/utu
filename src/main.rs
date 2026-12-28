@@ -184,6 +184,13 @@ fn run_export(mut args: noargs::RawArgs) -> noargs::Result<()> {
         .doc("File to write (default: <NAME>@<FILE>.png)")
         .take(&mut args)
         .present_and_then(|o| o.value().parse())?;
+    let scale: u32 = noargs::opt("scale")
+        .short('s')
+        .ty("N")
+        .doc("Scale each pixel to an N by N block (default: 8)")
+        .default("8")
+        .take(&mut args)
+        .then(|o| o.value().parse())?;
     let file: String = noargs::arg("<FILE>")
         .doc("Document to export")
         .example("main.json")
@@ -199,8 +206,9 @@ fn run_export(mut args: noargs::RawArgs) -> noargs::Result<()> {
         .ok_or("a path must be relative, and must not use `.` or `..`")?;
     let name = utul::ItemName::new(path.clone(), item.clone())
         .ok_or("an item name must not contain `@`")?;
+    let scale = std::num::NonZeroU32::new(scale).ok_or("`--scale` must be at least 1")?;
     let drawable = utu::DrawableItem::new(&name)?;
-    let bytes = utu::encode_png(&drawable)?;
+    let bytes = utu::encode_png(&drawable, scale)?;
     let out = out.unwrap_or_else(|| default_export_path(&item, path.as_str()));
     write_in_place(std::path::Path::new(&out), &bytes)
         .map_err(|source| format!("cannot write `{out}`: {source}"))?;
