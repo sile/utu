@@ -27,13 +27,13 @@ utul's backlog, not this repository). Every step before it does not need it.
       sprite, and gives the grid and the cursor out for rendering. Unit
       tests in `tests/edit_state.rs` cover moving, the edge clamping,
       toggling and the dirty flag.
-- [ ] Add `edit_render.rs`: a pure function from `&EditState` and a
-      `tuinix::Size` to a `tuinix::Frame`, drawing the canvas with the
-      sprite centred (or clipped at the top-left when it is larger), each
-      cell `⬛`/`⬜` two terminal columns wide, and a function that gives the
-      screen position of the cursor cell for `frame.render`. Tests compare
-      the frame's characters at the centred position, the clipped case and
-      the 0 by 0 sprite.
+- [x] Add `edit_render.rs`: `EditScreen<'state>` built from `&EditState`
+      and a `tuinix::Size`, whose `frame()` gives the `tuinix::Frame` and
+      whose `cursor()` gives the cursor position for `Frame::render`. The
+      canvas draws the sprite centred (or clipped at the top-left when it
+      is larger), each cell `⬛`/`⬜` two terminal columns wide. Tests
+      compare the frame's characters at the centred position, the clipped
+      case, the 0 by 0 sprite, and the cursor position centred and clipped.
 - [ ] Add `edit_action.rs`: `EditAction` (`MoveLeft`, `MoveRight`, `MoveUp`,
       `MoveDown`, `CursorTo`, `Toggle`, `Save`, `Quit`, `CtrlC`) and a
       resolver from a `tuinix::Input` to an action or `None`: the arrows and
