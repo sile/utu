@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 mod document;
+mod edit_action;
 mod edit_render;
 mod edit_state;
 mod frame;
@@ -16,6 +17,7 @@ mod png;
 mod terminal;
 
 pub use document::format;
+pub use edit_action::{EditAction, action_for_input, apply_action};
 pub use edit_render::EditScreen;
 pub use edit_state::{EditState, EditStateError};
 pub use frame::{DrawError, DrawableItem};

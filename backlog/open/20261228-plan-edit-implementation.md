@@ -34,12 +34,14 @@ utul's backlog, not this repository). Every step before it does not need it.
       is larger), each cell `⬛`/`⬜` two terminal columns wide. Tests
       compare the frame's characters at the centred position, the clipped
       case, the 0 by 0 sprite, and the cursor position centred and clipped.
-- [ ] Add `edit_action.rs`: `EditAction` (`MoveLeft`, `MoveRight`, `MoveUp`,
-      `MoveDown`, `CursorTo`, `Toggle`, `Save`, `Quit`, `CtrlC`) and a
-      resolver from a `tuinix::Input` to an action or `None`: the arrows and
-      `p`/`n`/`b`/`f` move, `Space` toggles, `s` saves, `q` and `Ctrl-C` quit.
-      Tests resolve keys and check that other keys and mouse input give
-      `None`.
+- [x] Add `edit_action.rs`: `EditAction` (`MoveLeft`, `MoveRight`, `MoveUp`,
+      `MoveDown`, `CursorTo`, `Toggle`, `Save`, `Quit`, `CtrlC`),
+      `action_for_input(&tuinix::Input) -> Option<EditAction>` and
+      `apply_action(&mut EditState, EditAction)`: the arrows and `p`/`n`/`b`/`f`
+      move, `Space` toggles, `s` saves, `q` and `Ctrl-C` quit; a modifier
+      other than Ctrl-C, other keys and mouse input give `None`. Tests
+      resolve keys and check that other keys and mouse input give `None`,
+      and that applying an action moves and toggles the state.
 - [ ] Add the screen's other parts to `edit_render.rs`: the legend in the
       `kk` format (`│` rows for the keys and a bottom `└` border with `Esc`)
       in the top-right corner, not drawn when it does not fit; the status

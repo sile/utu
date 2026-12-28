@@ -1,0 +1,88 @@
+//! What a key press asks the editor to do, and reading keys into it.
+//!
+//! The resolver is pure: it turns a `tuinix::Input` into an [`EditAction`]
+//! or `None`, so the key bindings are tested without a terminal. Mouse
+//! input is not a key: the binary resolves its position against the screen
+//! and builds `CursorTo` itself.
+
+use crate::edit_state::EditState;
+
+/// One thing the user asked the editor to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditAction {
+    /// Move the cursor one cell to the left.
+    MoveLeft,
+    /// Move the cursor one cell to the right.
+    MoveRight,
+    /// Move the cursor one cell up.
+    MoveUp,
+    /// Move the cursor one cell down.
+    MoveDown,
+    /// Move the cursor to the cell at this position, or as near to it as the
+    /// sprite allows.
+    CursorTo(utul::Position),
+    /// Toggle the cell under the cursor between `⬛` and `⬜`.
+    Toggle,
+    /// Save the document.
+    Save,
+    /// Quit; `app.rs` prompts first when the document is unsaved.
+    Quit,
+    /// `Ctrl-C`: quit the same way `q` does.
+    CtrlC,
+}
+
+/// Turns `input` into the action its key stands for, or `None` when the
+/// key does nothing in the first cut.
+///
+/// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
+/// (right) move the cursor; `Space` toggles; `s` saves; `q` quits; `Ctrl-C`
+/// quits like `q`. No other key does anything, and neither does mouse
+/// input, which `app.rs` resolves by position instead.
+pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
+    let tuinix::Input::Key(key) = input else {
+        return None;
+    };
+    if key.alt {
+        return None;
+    }
+    if key.ctrl {
+        return match key.code {
+            tuinix::KeyCode::Char('c') => Some(EditAction::CtrlC),
+            _ => None,
+        };
+    }
+    match key.code {
+        tuinix::KeyCode::Up => Some(EditAction::MoveUp),
+        tuinix::KeyCode::Down => Some(EditAction::MoveDown),
+        tuinix::KeyCode::Left => Some(EditAction::MoveLeft),
+        tuinix::KeyCode::Right => Some(EditAction::MoveRight),
+        tuinix::KeyCode::Char('p') => Some(EditAction::MoveUp),
+        tuinix::KeyCode::Char('n') => Some(EditAction::MoveDown),
+        tuinix::KeyCode::Char('b') => Some(EditAction::MoveLeft),
+        tuinix::KeyCode::Char('f') => Some(EditAction::MoveRight),
+        tuinix::KeyCode::Char(' ') => Some(EditAction::Toggle),
+        tuinix::KeyCode::Char('s') => Some(EditAction::Save),
+        tuinix::KeyCode::Char('q') => Some(EditAction::Quit),
+        _ => None,
+    }
+}
+
+/// Applies `action` to `state`: the moves and the toggle change the state,
+/// while `Save`, `Quit` and `CtrlC` need the terminal or the file and are
+/// left to `app.rs`.
+pub fn apply_action(state: &mut EditState, action: EditAction) {
+    match action {
+        EditAction::MoveLeft => state.move_left(),
+        EditAction::MoveRight => state.move_right(),
+        EditAction::MoveUp => state.move_up(),
+        EditAction::MoveDown => state.move_down(),
+        EditAction::CursorTo(position) => {
+            let (Ok(x), Ok(y)) = (u32::try_from(position.x), u32::try_from(position.y)) else {
+                return;
+            };
+            state.move_to(x, y);
+        }
+        EditAction::Toggle => state.toggle(),
+        EditAction::Save | EditAction::Quit | EditAction::CtrlC => {}
+    }
+}

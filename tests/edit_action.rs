@@ -1,0 +1,185 @@
+//! Tests for the `edit_action` module: reading keys into actions and
+//! applying actions to the state.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use tuinix::{Input, KeyCode, KeyInput, MouseInput, MouseInputKind, Position};
+
+/// `EditState::open` reads the document from the current directory; the
+/// tests run one at a time with the directory switched, as in
+/// `tests/edit_state.rs`.
+static CURRENT_DIR: Mutex<()> = Mutex::new(());
+
+fn scratch_dir() -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("edit_action");
+    std::fs::create_dir_all(&dir).expect("create scratch directory");
+    dir
+}
+
+fn write(name: &str, text: &str) -> utul::DocumentPath {
+    let path = scratch_dir().join(name);
+    std::fs::write(&path, text).expect("write scratch document");
+    utul::DocumentPath::new(name).expect("the name is a path")
+}
+
+fn in_scratch<T>(test: impl FnOnce() -> T) -> T {
+    let _guard = CURRENT_DIR
+        .lock()
+        .expect("no test panicked while holding it");
+    let old = std::env::current_dir().expect("the current directory is known");
+    std::env::set_current_dir(scratch_dir()).expect("switch to the scratch directory");
+    let result = test();
+    std::env::set_current_dir(old).expect("restore the previous directory");
+    result
+}
+
+/// A two by two sprite whose top-left cell is `⬛` and the rest `⬜`.
+const TWO_BY_TWO: &str = r#"[{"utul":"0.1"},
+    {"type":"sprite","name":"dot","pixels":["⬛⬜","⬜⬜"]}]"#;
+
+fn key(code: KeyCode) -> Input {
+    Input::Key(KeyInput {
+        ctrl: false,
+        alt: false,
+        code,
+    })
+}
+
+fn ctrl(c: char) -> Input {
+    Input::Key(KeyInput {
+        ctrl: true,
+        alt: false,
+        code: KeyCode::Char(c),
+    })
+}
+
+#[test]
+fn the_arrows_move_the_cursor() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Up)),
+        Some(utu::EditAction::MoveUp)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Down)),
+        Some(utu::EditAction::MoveDown)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Left)),
+        Some(utu::EditAction::MoveLeft)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Right)),
+        Some(utu::EditAction::MoveRight)
+    );
+}
+
+#[test]
+fn the_emacs_letters_move_the_cursor_without_ctrl() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('p'))),
+        Some(utu::EditAction::MoveUp)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('n'))),
+        Some(utu::EditAction::MoveDown)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('b'))),
+        Some(utu::EditAction::MoveLeft)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('f'))),
+        Some(utu::EditAction::MoveRight)
+    );
+}
+
+#[test]
+fn space_toggles_s_saves_q_quits_and_ctrl_c_quits() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char(' '))),
+        Some(utu::EditAction::Toggle)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('s'))),
+        Some(utu::EditAction::Save)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('q'))),
+        Some(utu::EditAction::Quit)
+    );
+    assert_eq!(
+        utu::action_for_input(&ctrl('c')),
+        Some(utu::EditAction::CtrlC)
+    );
+}
+
+#[test]
+fn other_keys_and_modifiers_give_none() {
+    assert_eq!(utu::action_for_input(&key(KeyCode::Char('x'))), None);
+    assert_eq!(utu::action_for_input(&key(KeyCode::Enter)), None);
+    assert_eq!(utu::action_for_input(&key(KeyCode::Escape)), None);
+    assert_eq!(utu::action_for_input(&ctrl('p')), None);
+    assert_eq!(utu::action_for_input(&ctrl('q')), None);
+    assert_eq!(
+        utu::action_for_input(&Input::Key(KeyInput {
+            ctrl: false,
+            alt: true,
+            code: KeyCode::Char('q'),
+        })),
+        None
+    );
+}
+
+#[test]
+fn mouse_input_gives_none() {
+    let click = Input::Mouse(MouseInput {
+        kind: MouseInputKind::LeftPress,
+        position: Position { row: 0, col: 0 },
+        ctrl: false,
+        alt: false,
+        shift: false,
+    });
+
+    assert_eq!(utu::action_for_input(&click), None);
+}
+
+#[test]
+fn applying_actions_moves_and_toggles_the_state() {
+    in_scratch(|| {
+        let path = write("apply.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, utu::EditAction::MoveRight);
+        utu::apply_action(&mut state, utu::EditAction::MoveDown);
+        assert_eq!((state.x(), state.y()), (1, 1));
+
+        utu::apply_action(
+            &mut state,
+            utu::EditAction::CursorTo(utul::Position { x: 0, y: 9 }),
+        );
+        assert_eq!((state.x(), state.y()), (0, 1));
+
+        utu::apply_action(&mut state, utu::EditAction::Toggle);
+        assert!(state.is_dirty());
+        assert_eq!(
+            state.cells().lines()[1].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
+        );
+    });
+}
+
+#[test]
+fn applying_a_save_quit_or_ctrl_c_leaves_the_state_alone() {
+    in_scratch(|| {
+        let path = write("leave.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, utu::EditAction::Save);
+        utu::apply_action(&mut state, utu::EditAction::Quit);
+        utu::apply_action(&mut state, utu::EditAction::CtrlC);
+
+        assert_eq!((state.x(), state.y()), (0, 0));
+        assert!(!state.is_dirty());
+    });
+}
