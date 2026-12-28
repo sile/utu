@@ -1,10 +1,10 @@
 //! Painting [`EditState`] onto a `tuinix::Frame`.
 //!
 //! [`EditScreen`] is the whole screen for one size: it lays out the canvas,
-//! the status line and the message line, and gives back the frame and the
-//! cursor position to pass to `Frame::render`. It is a pure value apart from
-//! the state it borrows, so the layout is tested without a terminal. The
-//! legend is not drawn yet.
+//! the legend, the status line and the message line, and gives back the frame
+//! and the cursor position to pass to `Frame::render`. It is a pure value
+//! apart from the state it borrows, so the layout is tested without a
+//! terminal.
 
 use crate::edit_state::EditState;
 
@@ -23,6 +23,23 @@ const BANDS_ROWS: usize = 2;
 
 /// The style of the status line: reverse video over the whole row.
 const STATUS_STYLE: tuinix::Style = tuinix::Style::new().reverse();
+
+/// The legend rows in `kk`'s format, the bottom border last: one binding per
+/// row, a whole row as the user reads it, the left border `│` opening each
+/// binding row and the corner `└` the bottom border with `Esc` in it. Only
+/// the left border is drawn, so no row is closed on the right, as in `kk`.
+/// The bindings are the first cut's keys in `edit_action.rs`, kept in step by
+/// hand.
+const LEGEND: &[&str] = &[
+    "│p ↑",
+    "│n ↓",
+    "│b ←",
+    "│f →",
+    "│␣ toggle",
+    "│s save",
+    "│q quit",
+    "└──── Esc ─────",
+];
 
 /// One screen of the editor for a given terminal size.
 ///
@@ -46,11 +63,13 @@ impl<'state> EditScreen<'state> {
         self.size
     }
 
-    /// Paints every part of the screen: the canvas at the top, the status
-    /// line and the message line at the bottom.
+    /// Paints every part of the screen: the canvas at the top, the legend
+    /// over it in the top-right corner, the status line and the message line
+    /// at the bottom.
     pub fn frame(&self) -> tuinix::Frame {
         let mut frame = tuinix::Frame::new(self.size);
         self.paint_canvas(&mut frame);
+        self.paint_legend(&mut frame);
         self.paint_status_line(&mut frame);
         self.paint_message_line(&mut frame);
         frame
@@ -87,6 +106,42 @@ impl<'state> EditScreen<'state> {
                 frame.put_char(at, ch);
             }
         }
+    }
+
+    /// Paints the legend in the top-right corner, over the canvas: the rows
+    /// of [`LEGEND`] as they are written, painted into a frame of the
+    /// legend's size and pasted whole so the gaps beside the rows are blank
+    /// rather than whatever is underneath.
+    ///
+    /// Paints nothing when the screen cannot hold the legend whole: a legend
+    /// clipped to fit would show chords without their labels. The legend is
+    /// laid over the top of the screen, so it may cover part of the canvas
+    /// when the sprite is large; the canvas is not shrunk for it.
+    fn paint_legend(&self, frame: &mut tuinix::Frame) {
+        let size = legend_size(LEGEND);
+        if size.rows > frame.size().rows || size.cols > frame.size().cols {
+            return;
+        }
+        let mut legend = tuinix::Frame::new(size);
+        let style = tuinix::Style::new();
+        for (row, text) in LEGEND.iter().enumerate() {
+            let mut at = tuinix::Position { row, col: 0 };
+            for c in text.chars() {
+                let width = char_cols(c);
+                if width == 0 {
+                    continue;
+                }
+                let Some(ch) = tuinix::Char::new(c, width, style) else {
+                    continue;
+                };
+                at = legend.put_char(at, ch);
+            }
+        }
+        let origin = tuinix::Position {
+            row: 0,
+            col: frame.size().cols - size.cols,
+        };
+        frame.put_frame(origin, &legend);
     }
 
     /// Paints the status line, one row above the message line, in reverse
@@ -149,6 +204,26 @@ impl<'state> EditScreen<'state> {
             cols: self.size.cols,
         }
     }
+}
+
+/// The size the legend rows need: the number of rows and the width of the
+/// widest row in terminal columns.
+fn legend_size(rows: &[&str]) -> tuinix::Size {
+    let cols = rows
+        .iter()
+        .map(|row| unicode_width::UnicodeWidthStr::width(*row))
+        .max()
+        .unwrap_or(0);
+    tuinix::Size {
+        rows: rows.len(),
+        cols,
+    }
+}
+
+/// How many terminal columns `c` takes: tuinix trusts the width it is given
+/// and does not measure, so the legend measures its glyphs here.
+fn char_cols(c: char) -> usize {
+    unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)
 }
 
 /// Where the sprite's top-left corner goes in a canvas of `canvas`:

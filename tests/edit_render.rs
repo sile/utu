@@ -280,3 +280,113 @@ fn the_message_line_is_left_blank_with_nothing_to_say() {
         assert!(row_cells(&frame, 3).iter().all(|(_, c)| *c == ' '));
     });
 }
+
+/// The legend's rows: the bindings the first cut has, the bottom border last.
+/// Each row is the whole row as the user reads it, starting at column 0 of
+/// the legend (its left border `│`, or the bottom corner `└`).
+const LEGEND_ROWS: &[&str] = &[
+    "│p ↑",
+    "│n ↓",
+    "│b ←",
+    "│f →",
+    "│␣ toggle",
+    "│s save",
+    "│q quit",
+    "└──── Esc ─────",
+];
+
+/// The columns the legend's widest row covers, in terminal columns: the
+/// bottom border (`└──── Esc ─────`) is 15.
+const LEGEND_WIDTH: usize = 15;
+
+#[test]
+fn the_legend_is_drawn_in_the_top_right_corner() {
+    in_scratch(|| {
+        let path = write("legend.json", TWO_BY_TWO);
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // A 22 by 40 screen: the canvas is 20 rows by 40 columns, and the
+        // legend 8 rows by 15 columns sits at its top-right corner, so its
+        // first row starts at column 40 - 15 = 25.
+        let size = tuinix::Size { rows: 22, cols: 40 };
+        let frame = utu::EditScreen::new(&state, size).frame();
+        let left = size.cols - LEGEND_WIDTH;
+
+        for (row, text) in LEGEND_ROWS.iter().enumerate() {
+            let cells = row_cells(&frame, row);
+            let row_legend: String = cells
+                .into_iter()
+                .filter(|(col, _)| *col >= left)
+                .map(|(_, c)| c)
+                .collect();
+            assert_eq!(row_legend.trim_end(), text.trim_end(), "legend row {row}");
+        }
+
+        // The legend's rows leave the columns to their left untouched: the
+        // canvas is still painted there.
+        assert!(
+            frame.chars().any(|(p, c)| p.col < left && !c.is_blank()),
+            "the canvas is drawn to the left of the legend"
+        );
+
+        // The first legend row is `│p ↑` from column 25, then blanks.
+        assert_eq!(char_at(&frame, 0, left), '│');
+        assert_eq!(char_at(&frame, 0, left + 1), 'p');
+        assert_eq!(char_at(&frame, 0, left + 2), ' ');
+        assert_eq!(char_at(&frame, 0, left + 3), '↑');
+    });
+}
+
+#[test]
+fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
+    in_scratch(|| {
+        let path = write("no_legend.json", TWO_BY_TWO);
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // The legend is 8 rows by 15 columns: a 7-row screen is too short.
+        let size = tuinix::Size { rows: 7, cols: 20 };
+        let frame = utu::EditScreen::new(&state, size).frame();
+        assert!(
+            !frame
+                .chars()
+                .any(|(_, c)| c.value() == '│' || c.value() == '└'),
+            "no legend border is drawn on a short screen"
+        );
+        assert!(
+            !frame
+                .chars()
+                .any(|(_, c)| c.value() == '↑' || c.value() == 'q'),
+            "no legend glyph is drawn on a short screen"
+        );
+
+        // A 14-column screen is too narrow.
+        let size = tuinix::Size { rows: 20, cols: 14 };
+        let frame = utu::EditScreen::new(&state, size).frame();
+        assert!(
+            !frame
+                .chars()
+                .any(|(_, c)| c.value() == '│' || c.value() == '└'),
+            "no legend border is drawn on a narrow screen"
+        );
+    });
+}
+
+#[test]
+fn the_legend_leaves_the_status_line_and_message_line_alone() {
+    in_scratch(|| {
+        let path = write("legend_lines.json", TWO_BY_TWO);
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // 12 rows hold the 8-row legend and the 2 lower bands: the legend
+        // paints rows 0..8, the status line is row 10, the message line row
+        // 11.
+        let size = tuinix::Size { rows: 12, cols: 40 };
+        let frame = utu::EditScreen::new(&state, size).frame();
+        let status: String = row_cells(&frame, 10).into_iter().map(|(_, c)| c).collect();
+        assert!(
+            status.starts_with("[legend_lines.json:1:1] dot"),
+            "{status:?}"
+        );
+        assert!(row_cells(&frame, 11).iter().all(|(_, c)| *c == ' '));
+    });
+}

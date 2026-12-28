@@ -50,10 +50,20 @@ utul's backlog, not this repository). Every step before it does not need it.
       row, blank for now (the save prompt and write failures come here).
       Tests cover the status line's contents, the cut at a narrow screen,
       the 1-based position and the dirty mark, and the empty message line.
-- [ ] Add the legend to `edit_render.rs`: in the `kk` format (`│` rows for
+- [x] Add the legend to `edit_render.rs`: in the `kk` format (`│` rows for
       the keys and a bottom `└` border with `Esc`) in the top-right corner,
       not drawn when the screen cannot hold it whole. Tests cover the legend
       fitting or not.
+      Settled while implementing: the rows are `│p ↑`, `│n ↓`, `│b ←`,
+      `│f →`, `│␣ toggle`, `│s save`, `│q quit` and the bottom border
+      `└──── Esc ─────` (8 rows by 15 columns). The space key is shown as
+      `␣` (U+2423 OPEN BOX). The
+      legend is painted over the top of the screen, in a frame of its own
+      pasted whole through `Frame::put_frame`, so the canvas is not shrunk
+      for it and the gaps beside the rows are blank. Widths are measured
+      with `unicode-width` (a new dependency), since tuinix trusts the
+      width it is given; the legend needs the whole screen, not just the
+      canvas, to hold it.
 - [ ] Add `edit_prompt.rs`: the save prompt for an unsaved quit
       (`Save` / `Discard` / `Cancel`) and its resolver from `tuinix::Input`
       (`y`, `n`, `Esc`). Tests cover its three answers.
