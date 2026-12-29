@@ -70,7 +70,7 @@ side. The coding conventions are `../skills/sile-rust/`.
       when the duration is greater than 1, each pixel an `N` by `N` block
       (`-s`/`--scale`, default 8). The default output name is
       `<NAME>@<FILE>.png`, settled while implementing.
-- [ ] Settle and build the editor (`utu edit <FILE>`): the first cut (one
+- [x] Settle and build the editor (`utu edit <FILE>`): the first cut (one
       `sprite` item's cells) is drafted in
       `backlog/closed/20261228-rfc-edit.md`, and the implementation is broken
   into steps in `backlog/closed/20261228-plan-edit-implementation.md`. A TUI
@@ -107,40 +107,15 @@ side. The coding conventions are `../skills/sile-rust/`.
 
 ## Outcome
 
-<!-- NOKORI_TODO: the one section written later, when `nokori close` moves
-this file. It stays empty while the plan is open, this comment and all, and
-the comment is deleted in the same edit that writes the section -- which is
-the close, since `close` refuses a file whose outcome is still empty.
-
-The sections above are written before the item moves: by the time `nokori
-close` moves this file, they are written and their comments are gone.
-
-Those sections may be rewritten as long as the item is open, as often as the
-understanding changes. What they may not become is a description of work
-already done.
-
-Say which steps ran, which did not, and why the ones that did not were left
-out. Name the change that carried the plan out, or the item that did, when
-the work happened somewhere else.
-
-To refer to another item, link it:
-[20261114-bug-empty-input](../closed/20261114-bug-empty-input.md). Link only an item
-that is already closed: never link one that is still open, not even as
-background. The rule is about this section and not the file: a closed item
-may not cite an open one, while an open item may cite either, so a section
-above this one may link an open item. Run `nokori explain references` for the
-paths and the rule.
-
-An unchecked box in a closed plan means the step was decided against, not
-forgotten: `close` does not refuse a plan with steps left, so this section is
-where the decision is recorded. A plan that stops partway through and should
-be picked up again is not closed -- it stays in `backlog/open/` with the
-unchecked boxes showing where it stopped.
-
-Once this section is written, treat the file as closed: do not
-edit any part of it again, and append nothing later. If something turns up
-later, leave the file as it is and open a new item that cites this one and
-acts on it.
-
-Delete this comment in the same edit that writes the section, and commit both
-together with the move. -->
+Every step ran. The crate is built around utul 0.1: `spec`, `check`, `draw`,
+`fmt`, `export` (PNG and APNG, `-s`/`--scale`) and the first-cut `edit` are
+implemented and tested, and the doodles are converted to utul documents
+(`doodles/suicame.json`, `doodles/daijoobu.json`, `doodles/cat.json`).
+The subcommands are settled in
+[20261226-rfc-subcommands](../closed/20261226-rfc-subcommands.md); the
+editor's first cut is
+[20261228-rfc-edit](../closed/20261228-rfc-edit.md) and
+[20261228-plan-edit-implementation](../closed/20261228-plan-edit-implementation.md).
+The deferred one-shot commands (`new`, `list`, `show`, `add`, `remove`,
+`view`) are left for later; `add` and `remove` wait on utul's
+`Document::update_item`, which 0.0.3 now provides.

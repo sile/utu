@@ -201,3 +201,14 @@ it. Settled as `export`: see [20261228-rfc-export-png](../closed/20261228-rfc-ex
 
 ## Outcome
 
+The binary has `spec`, `check`, `draw`, `fmt`, `export` and `edit`, in the
+library-module layout the module layout RFC put in place: `load.rs`
+(`load`), `frame.rs` (`DrawableItem`), `terminal.rs`
+(`to_terminal_frame`), `png.rs` (`encode`), `document.rs` (`format`),
+`edit_state.rs`, `edit_action.rs`, `edit_render.rs`, and the binary's
+`app.rs` for the terminal edge. `edit` is the first cut of
+[20261228-rfc-edit](../closed/20261228-rfc-edit.md); the deferred one-shot
+commands (`new`, `list`, `show`, `add`, `remove`, `view`) are not built yet.
+The open questions above (when `edit` is built, and how `add` is given its
+item) were left to later items.
+
