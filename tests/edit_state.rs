@@ -203,6 +203,68 @@ fn the_cursor_is_a_position_over_the_sprite() {
 }
 
 #[test]
+fn save_text_writes_the_edited_cells_and_keeps_the_rest_of_the_document() {
+    in_scratch(|| {
+        let path = write(
+            "save.json",
+            r#"[{"utul":"0.1"},
+                {"type":"sprite","name":"dot","pixels":["⬛⬜","⬜⬜"]},
+                {"type":"palette","name":"p","colors":[]}]"#,
+        );
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        state.toggle();
+        state.mark_saved();
+        state.move_right();
+        state.move_down();
+        state.toggle();
+
+        let text = state.save_text();
+
+        // The header and the palette are still there, the sprite's cells are
+        // the edited ones, and the text is what `format` writes.
+        assert!(text.contains("\"utul\": \"0.1\""), "{text}");
+        assert!(text.contains("\"name\": \"p\""), "{text}");
+        assert!(text.contains("      \"⬜⬜\","), "{text}");
+        assert!(text.contains("      \"⬜⬛\"\n"), "{text}");
+        assert!(text.ends_with("\n"), "{text}");
+
+        let reparsed = utul::Document::parse(path.clone(), &text).expect("the saved text parses");
+        let sprite = reparsed
+            .items()
+            .iter()
+            .find_map(|item| item.as_sprite())
+            .expect("the sprite is saved");
+        assert_eq!(
+            sprite.pixels.lines()[0].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
+        );
+        assert_eq!(
+            sprite.pixels.lines()[1].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Ink]
+        );
+    });
+}
+
+#[test]
+fn save_text_keeps_the_sprite_classes_and_leaves_the_state_dirty_until_marked() {
+    in_scratch(|| {
+        let path = write(
+            "classes.json",
+            r#"[{"utul":"0.1"},
+                {"type":"sprite","name":"dot","classes":["ink"],"pixels":["⬛"]}]"#,
+        );
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        state.toggle();
+
+        let text = state.save_text();
+
+        assert!(text.contains("\"classes\": [\"ink\"]"), "{text}");
+        assert!(text.contains("\"⬜\""), "{text}");
+        assert!(state.is_dirty(), "saving the text does not clear the flag");
+    });
+}
+
+#[test]
 fn opening_a_document_that_does_not_check_fails_before_editing() {
     in_scratch(|| {
         let path = write(

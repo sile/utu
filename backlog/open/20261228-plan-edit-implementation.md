@@ -11,10 +11,10 @@ pretty-printed `DisplayJson` write `fmt` does. The RFC is
 [20261228-rfc-edit.md](20261228-rfc-edit.md); the details the RFC leaves
 small are settled here, as the implementation goes.
 
-The design is the RFC's. Saving needs to put a changed item back into a
-`utul::Document`, which utul 0.0.2 has no method for yet: the save step waits
-on utul's own feedback item `20261226-feedback-120642.md` (it lives in
-utul's backlog, not this repository). Every step before it does not need it.
+The design is the RFC's. Saving needed to put a changed item back into a
+`utul::Document`; utul answered the feedback item
+`20261226-feedback-120642.md` with `Document::update_item` in 0.0.3, so the
+save step is built on it.
 
 ## Steps
 
@@ -86,12 +86,22 @@ utul's backlog, not this repository). Every step before it does not need it.
       other buttons, the wheel, clicks outside the canvas and drags are
       ignored. Done with the `app.rs` step: `handle_mouse` uses
       `EditScreen::cell_at`; the message line does not paint yet.
-- [ ] Add saving: build the changed document, write it through
-      `document.rs`'s `format` to a temporary file and rename it, show a
-      write failure on the message line and stay dirty. Waits on utul's
-      feedback item `20261226-feedback-120642.md` for
-      `Document::replace_item` (or mutable access). `s` on an unchanged
-      document writes nothing.
+- [x] Add saving: build the changed document, write it through
+      `document.rs`'s `format`, show a write failure on the message line
+      and stay dirty. utul 0.0.3's
+      `Document::update_item(&mut self, Item) -> bool` replaces the item of
+      the same name in place; `EditState::save_text()` clones the root
+      document, swaps the sprite (its name and classes kept, only the cells
+      changed) and formats it, and `mark_saved()` clears the dirty flag.
+      `app.rs`'s `save` does nothing when the state is clean, calls
+      `std::fs::write` directly on the sprite's path (no temporary file: a
+      crash mid-write can break the file, but the document is in git), marks
+      saved on success, and puts `cannot write ...` on the message line on
+      failure. `EditScreen` gains `with_message(Option<&str>)` so the message
+      line paints the text (cut at the width) — also used for a
+      mouse-reporting failure. Tests: `tests/edit_state.rs` checks
+      `save_text` (cells, classes kept, palette kept, format, dirty stays,
+      reparses), `tests/edit_render.rs` a message painted and cut.
 - [ ] Check the whole thing by hand against `doodles/cat.json` and
       `doodles/suicame.json` in a terminal: open, move with keys and click,
       toggle, save, reopen with `check` and `draw`, and quit with and
@@ -107,6 +117,9 @@ utul's backlog, not this repository). Every step before it does not need it.
   the RFC only if a detail changes its shape.
 - Quitting does not ask to save: `q` and `Ctrl-C` quit at once and unsaved
   changes are lost. There is no `edit_prompt.rs`.
+- Saving writes the file directly with `std::fs::write` rather than
+  through `fmt`/`export`'s temporary-file rename; `write_in_place` stays in
+  `main.rs` and is private as before.
 - `EditState` holds the sprite's cells as its own value (copied out of the
   `Sprite`), because utul gives no `&mut` to an item; the save step is the
   only one that needs utul to take the changed sprite back.

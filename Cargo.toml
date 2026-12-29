@@ -15,7 +15,7 @@ nojson = "0.3.17"
 nopng = "0.3"
 tuinix = "0.8"
 unicode-width = "0.2"
-utul = "0.0.2"
+utul = "0.0.3"
 
 [dev-dependencies]
 nopng = "0.3"

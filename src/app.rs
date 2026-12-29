@@ -24,6 +24,9 @@ pub struct App {
     prev_frame: Option<tuinix::Frame>,
     state: utu::EditState,
     exit: bool,
+    /// The message the message line shows, such as a failed write. `None`
+    /// leaves the line empty.
+    message: Option<String>,
 }
 
 impl App {
@@ -35,15 +38,18 @@ impl App {
         let mut driver = tuinix::TerminalDriver::new()?;
         // Mouse reporting is a convenience, not a requirement: a terminal
         // that refuses it still edits fine from the keyboard, so the failure
-        // is not fatal. The message line does not paint yet; the failure is
-        // dropped until it does.
-        let _ = driver.enable_mouse_reporting();
+        // is not fatal and goes on the message line.
+        let message = match driver.enable_mouse_reporting() {
+            Ok(()) => None,
+            Err(error) => Some(format!("mouse unavailable: {error}")),
+        };
         Ok(Self {
             driver,
             input: tuinix::InputDecoder::new(),
             prev_frame: None,
             state,
             exit: false,
+            message,
         })
     }
 
@@ -138,12 +144,13 @@ impl App {
         };
         match action {
             utu::EditAction::Quit | utu::EditAction::CtrlC => self.exit = true,
-            // Saving needs to put the changed sprite back into the
-            // `utul::Document`, which utul 0.0.2 has no method for yet; the
-            // save step waits on its feedback item. Until then `s` does
-            // nothing.
-            utu::EditAction::Save => {}
-            action => utu::apply_action(&mut self.state, action),
+            utu::EditAction::Save => self.save(),
+            action => {
+                // Any edit the state takes clears the message of a failed
+                // write or a missing mouse: the user has moved on.
+                utu::apply_action(&mut self.state, action);
+                self.message = None;
+            }
         }
     }
 
@@ -158,11 +165,41 @@ impl App {
         let screen = utu::EditScreen::new(&self.state, self.driver.size());
         if let Some(cell) = screen.cell_at(mouse.position) {
             utu::apply_action(&mut self.state, utu::EditAction::CursorTo(cell));
+            self.message = None;
+        }
+    }
+
+    /// Writes the document back over its file when it has unsaved changes,
+    /// and marks it saved, saying so on the message line; a write that
+    /// fails leaves it unsaved and the error goes on the message line, so
+    /// `s` can be tried again. An unchanged document writes nothing and
+    /// says nothing.
+    fn save(&mut self) {
+        if !self.state.is_dirty() {
+            return;
+        }
+        // `DocumentPath` gives its text, not an `AsRef<Path>`, so the
+        // `std::fs::write` call passes `as_str()`.
+        let path = self.state.sprite().path();
+        let text = self.state.save_text();
+        // The document is written straight over the file: a crash mid-write
+        // can leave it broken, but the document is in git. The text is built
+        // before the file is touched, so a failure to build it writes
+        // nothing.
+        match std::fs::write(path.as_str(), text.as_bytes()) {
+            Ok(()) => {
+                self.state.mark_saved();
+                self.message = Some("saved".to_owned());
+            }
+            Err(error) => {
+                self.message = Some(format!("cannot write `{}`: {error}", path.as_str()));
+            }
         }
     }
 
     fn render(&mut self) -> std::io::Result<()> {
-        let screen = utu::EditScreen::new(&self.state, self.driver.size());
+        let screen = utu::EditScreen::new(&self.state, self.driver.size())
+            .with_message(self.message.as_deref());
         let frame = screen.frame();
         let cursor = screen.cursor();
         let out = frame.render(self.prev_frame.as_ref(), cursor);

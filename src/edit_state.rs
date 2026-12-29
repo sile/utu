@@ -4,6 +4,7 @@
 //! and turns input into changes of it, and the tests cover it without a
 //! terminal.
 
+use crate::document::format;
 use crate::load::{LoadError, load};
 
 /// Why an editing session could not be opened.
@@ -147,6 +148,27 @@ impl EditState {
         &self.sprite
     }
 
+    /// The document with the edited cells put back into it, serialised the
+    /// way `format` writes it: pretty-printed and ending in a newline.
+    ///
+    /// The sprite replaces the one of the same name through
+    /// `Document::update_item`; its name and classes are the ones the
+    /// document gave it, so only the cells can differ. A copy is built each
+    /// time, so the state keeps its own untouched document for the next
+    /// save.
+    pub fn save_text(&self) -> String {
+        let mut document = self.document().clone();
+        let mut sprite = document
+            .get_item(&self.sprite)
+            .and_then(|item| item.as_sprite())
+            .expect("the edited item is a sprite of the root document")
+            .clone();
+        sprite.pixels = self.cells.clone();
+        let updated = document.update_item(utul::Item::Sprite(sprite));
+        assert!(updated, "the sprite is in the root document");
+        format(&document)
+    }
+
     /// The cells being edited.
     pub fn cells(&self) -> &utul::SpritePixels {
         &self.cells
@@ -178,6 +200,11 @@ impl EditState {
             x: self.x as i32,
             y: self.y as i32,
         }
+    }
+
+    /// Marks the session as saved: the cells are now what the file holds.
+    pub fn mark_saved(&mut self) {
+        self.dirty = false;
     }
 
     /// Moves the cursor left by one cell, stopping at the left edge. Does

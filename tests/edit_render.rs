@@ -414,3 +414,22 @@ fn the_legend_leaves_the_status_line_and_message_line_alone() {
         assert!(row_cells(&frame, 11).iter().all(|(_, c)| *c == ' '));
     });
 }
+
+#[test]
+fn a_message_is_painted_on_the_bottom_row() {
+    in_scratch(|| {
+        let path = write("message.json", TWO_BY_TWO);
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        let size = tuinix::Size { rows: 6, cols: 20 };
+        let frame = utu::EditScreen::new(&state, size)
+            .with_message(Some("cannot write `x.json`: denied"))
+            .frame();
+        let message: String = row_cells(&frame, 5).into_iter().map(|(_, c)| c).collect();
+        assert_eq!(message, "cannot write `x.json");
+
+        // With no message the line stays blank.
+        let frame = utu::EditScreen::new(&state, size).frame();
+        assert!(row_cells(&frame, 5).iter().all(|(_, c)| *c == ' '));
+    });
+}

@@ -50,12 +50,24 @@ const LEGEND: &[&str] = &[
 pub struct EditScreen<'state> {
     state: &'state EditState,
     size: tuinix::Size,
+    message: Option<&'state str>,
 }
 
 impl<'state> EditScreen<'state> {
     /// Makes the screen showing `state` on a terminal of `size`.
     pub fn new(state: &'state EditState, size: tuinix::Size) -> Self {
-        Self { state, size }
+        Self {
+            state,
+            size,
+            message: None,
+        }
+    }
+
+    /// Shows `message` on the message line, such as a failed write; `None`
+    /// leaves the line empty.
+    pub fn with_message(mut self, message: Option<&'state str>) -> Self {
+        self.message = message;
+        self
     }
 
     /// The terminal size the screen was laid out for.
@@ -178,7 +190,22 @@ impl<'state> EditScreen<'state> {
 
     /// Paints the message line, the bottom row: empty when there is nothing
     /// to say. The save prompt and write failures are painted here later.
-    fn paint_message_line(&self, _frame: &mut tuinix::Frame) {}
+    fn paint_message_line(&self, frame: &mut tuinix::Frame) {
+        let Some(message) = self.message else {
+            return;
+        };
+        if frame.size().rows < BANDS_ROWS {
+            return;
+        }
+        let row = frame.size().rows - 1;
+        let style = tuinix::Style::new();
+        let width = frame.size().cols;
+        let mut at = tuinix::Position { row, col: 0 };
+        for c in message.chars().take(width) {
+            let ch = tuinix::Char::new(c, 1, style).expect("a message glyph is not a control");
+            at = frame.put_char(at, ch);
+        }
+    }
 
     /// The position of the cursor cell on the screen, for the terminal
     /// cursor to sit on, or `None` when it is clipped away or the sprite
