@@ -72,8 +72,8 @@ side. The coding conventions are `../skills/sile-rust/`.
       `<NAME>@<FILE>.png`, settled while implementing.
 - [ ] Settle and build the editor (`utu edit <FILE>`): the first cut (one
       `sprite` item's cells) is drafted in
-      `backlog/open/20261228-rfc-edit.md`, and the implementation is broken
-  into steps in `backlog/open/20261228-plan-edit-implementation.md`. A TUI
+      `backlog/closed/20261228-rfc-edit.md`, and the implementation is broken
+  into steps in `backlog/closed/20261228-plan-edit-implementation.md`. A TUI
   over `tuinix`, with the
       library holding the Sans I/O state, actions and renderers
       (`edit_state.rs`, `edit_action.rs`, `edit_render.rs`, `edit_prompt.rs`)

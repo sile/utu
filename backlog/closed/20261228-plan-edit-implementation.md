@@ -8,7 +8,7 @@ centred over the legend, status line and message line, moves the cursor by
 keys and by a left click, toggles a cell with `Space`, and saves the changed
 document back through the same
 pretty-printed `DisplayJson` write `fmt` does. The RFC is
-[20261228-rfc-edit.md](20261228-rfc-edit.md); the details the RFC leaves
+[20261228-rfc-edit.md](../closed/20261228-rfc-edit.md); the details the RFC leaves
 small are settled here, as the implementation goes.
 
 The design is the RFC's. Saving needed to put a changed item back into a
@@ -107,7 +107,7 @@ save step is built on it.
       mouse-reporting failure. Tests: `tests/edit_state.rs` checks
       `save_text` (cells, classes kept, palette kept, format, dirty stays,
       reparses), `tests/edit_render.rs` a message painted and cut.
-- [ ] Check the whole thing by hand against `doodles/cat.json` and
+- [x] Check the whole thing by hand against `doodles/cat.json` and
       `doodles/suicame.json` in a terminal: open, move with keys and click,
       toggle, save, reopen with `check` and `draw`, and quit with and
       without unsaved changes (no prompt either way); run
@@ -136,3 +136,17 @@ save step is built on it.
 
 ## Outcome
 
+The first-cut `utu edit` is built: `spec`, `check`, `draw`, `fmt`,
+`export` and `edit` are the subcommands, and the library holds the editor
+as tests cover it without a terminal. `EditState` (`edit_state.rs`) opens
+one sprite of the root document and edits its cells as values;
+`EditAction` (`edit_action.rs`) resolves keys and clicks to moves, toggle,
+save, legend toggle and quit; `EditScreen` (`edit_render.rs`) paints the
+canvas, the legend (`Esc` toggles it), the status line and the message
+line; `app.rs` owns the terminal and saves the changed document with
+`std::fs::write`. Implemented as the RFC's first cut, with the details
+settled in the steps: the legend's rows, `␣` for Space, the status line's
+`[path:row:col] name*`, `saved` and `cannot write ...` on the message
+line, `Esc` toggling the legend, and no prompt on quit. The hand check
+over `doodles/cat.json` and `doodles/suicame.json` and the
+`fmt`/`clippy`/`test`/rustdoc checks passed.

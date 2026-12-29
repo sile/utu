@@ -101,13 +101,14 @@ waits until the one-shot commands are done. The rest wait on it or on a
   and can show several items at once. The name `view` is kept for it, since
   `draw` is the one-shot, non-interactive command and the two are different
   kinds of thing. Waits on `tuinix` and the terminal edge like `edit`.
-- `utu edit <FILE>` — *deferred, first cut drafted*. The interactive
-  editor: a TUI that shows a rendering and edits the document, saving
-  through `DisplayJson`. The only command that needs terminal state and a
-  key loop (`tuinix`, the binary's `app.rs`). The first cut (one `sprite`
-  item's cells) is drafted in [20261228-rfc-edit](20261228-rfc-edit.md);
-  the save side waits on the `Document` mutation
-  (`../utul/backlog/open/20261226-feedback-120642.md`).
+- `utu edit <FILE>` — *built (first cut)*. The interactive editor: a TUI
+  that shows the sprite's cells and edits the document, saving through
+  `DisplayJson`. The only command that needs terminal state and a key loop
+  (`tuinix`, the binary's `app.rs`). The first cut (one `sprite` item's
+  cells) is settled in [20261228-rfc-edit](../closed/20261228-rfc-edit.md)
+  and built through
+  [20261228-plan-edit-implementation](../closed/20261228-plan-edit-implementation.md);
+  the save uses utul 0.0.3's `Document::update_item`.
 - `utu fmt <FILE>...` — *built before the doodles*. Reads each document
   and writes it back through `DisplayJson`, normalising shape, rewriting
   the file in place. Comments and formatting do not survive: utul is plain
@@ -138,7 +139,7 @@ waits until the one-shot commands are done. The rest wait on it or on a
 | `draw` | `Library::resolve_item`, `Item::as_rendering`, `Item::as_*`, `Library::draw`, `Library::resolve_picture_info`, `Frame`, `Ticks`, `Timescale` |
 | `export` | `Library::draw`, `Frame` (`Rgba` channels), `Ticks`, `Timescale`, `nopng` |
 | `view` (deferred) | same as `draw`, plus `tuinix` |
-| `edit` (deferred) | same as `draw`, plus `DisplayJson` and the `Document` mutation; see [20261228-rfc-edit](20261228-rfc-edit.md) |
+| `edit` | `Library::resolve_item`, `Library::get_item`/`Document::update_item`, `DisplayJson`, `nojson::DisplayJson`, `tuinix`; see [20261228-rfc-edit](../closed/20261228-rfc-edit.md) |
 | `list` | `Document::items`, `Item::kind` |
 | `show` | `Document`, `Item`, `nojson::DisplayJson` |
 | `new` | `utul::FORMAT_VERSION` |
