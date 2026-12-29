@@ -95,7 +95,7 @@ fn the_emacs_letters_move_the_cursor_without_ctrl() {
 }
 
 #[test]
-fn space_toggles_s_saves_q_quits_and_ctrl_c_quits() {
+fn space_toggles_s_saves_esc_toggles_the_legend_q_and_ctrl_c_quit() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char(' '))),
         Some(utu::EditAction::Toggle)
@@ -103,6 +103,10 @@ fn space_toggles_s_saves_q_quits_and_ctrl_c_quits() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('s'))),
         Some(utu::EditAction::Save)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Escape)),
+        Some(utu::EditAction::ToggleLegend)
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('q'))),
@@ -118,7 +122,6 @@ fn space_toggles_s_saves_q_quits_and_ctrl_c_quits() {
 fn other_keys_and_modifiers_give_none() {
     assert_eq!(utu::action_for_input(&key(KeyCode::Char('x'))), None);
     assert_eq!(utu::action_for_input(&key(KeyCode::Enter)), None);
-    assert_eq!(utu::action_for_input(&key(KeyCode::Escape)), None);
     assert_eq!(utu::action_for_input(&ctrl('p')), None);
     assert_eq!(utu::action_for_input(&ctrl('q')), None);
     assert_eq!(
@@ -181,5 +184,20 @@ fn applying_a_save_quit_or_ctrl_c_leaves_the_state_alone() {
 
         assert_eq!((state.x(), state.y()), (0, 0));
         assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn applying_toggle_legend_flips_the_legend_back_and_forth() {
+    in_scratch(|| {
+        let path = write("legend.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        assert!(state.is_legend_visible());
+
+        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        assert!(!state.is_legend_visible());
+
+        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        assert!(state.is_legend_visible());
     });
 }

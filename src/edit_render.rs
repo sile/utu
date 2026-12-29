@@ -128,8 +128,12 @@ impl<'state> EditScreen<'state> {
     /// Paints nothing when the screen cannot hold the legend whole: a legend
     /// clipped to fit would show chords without their labels. The legend is
     /// laid over the top of the screen, so it may cover part of the canvas
-    /// when the sprite is large; the canvas is not shrunk for it.
+    /// when the sprite is large; the canvas is not shrunk for it. `Esc`
+    /// hides it and shows it again.
     fn paint_legend(&self, frame: &mut tuinix::Frame) {
+        if !self.state.is_legend_visible() {
+            return;
+        }
         let size = legend_size(LEGEND);
         if size.rows > frame.size().rows || size.cols > frame.size().cols {
             return;

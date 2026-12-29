@@ -78,6 +78,8 @@ pub struct EditState {
     y: u32,
     /// Whether the cells differ from the ones last saved.
     dirty: bool,
+    /// Whether the legend is shown: `Esc` toggles it.
+    legend_visible: bool,
 }
 
 impl EditState {
@@ -128,6 +130,7 @@ impl EditState {
             x: 0,
             y: 0,
             dirty: false,
+            legend_visible: true,
         })
     }
 
@@ -205,6 +208,16 @@ impl EditState {
     /// Marks the session as saved: the cells are now what the file holds.
     pub fn mark_saved(&mut self) {
         self.dirty = false;
+    }
+
+    /// Whether the legend is shown. It starts shown, and `Esc` toggles it.
+    pub fn is_legend_visible(&self) -> bool {
+        self.legend_visible
+    }
+
+    /// Shows the legend when it is hidden, and hides it when it is shown.
+    pub fn toggle_legend(&mut self) {
+        self.legend_visible = !self.legend_visible;
     }
 
     /// Moves the cursor left by one cell, stopping at the left edge. Does

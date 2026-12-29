@@ -338,6 +338,27 @@ fn the_legend_is_drawn_in_the_top_right_corner() {
 }
 
 #[test]
+fn the_legend_is_hidden_when_it_is_toggled_off_and_shown_again() {
+    in_scratch(|| {
+        let path = write("legend_toggle.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        let size = tuinix::Size { rows: 22, cols: 40 };
+        let has_legend = |state: &utu::EditState| {
+            utu::EditScreen::new(state, size)
+                .frame()
+                .chars()
+                .any(|(_, c)| c.value() == '│' || c.value() == '└')
+        };
+
+        assert!(has_legend(&state));
+        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        assert!(!has_legend(&state), "Esc hides the legend");
+        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        assert!(has_legend(&state), "Esc shows the legend again");
+    });
+}
+
+#[test]
 fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
     in_scratch(|| {
         let path = write("no_legend.json", TWO_BY_TWO);

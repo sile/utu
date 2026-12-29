@@ -25,7 +25,9 @@ pub enum EditAction {
     Toggle,
     /// Save the document.
     Save,
-    /// Quit; `app.rs` prompts first when the document is unsaved.
+    /// Show the legend when it is hidden, and hide it when it is shown.
+    ToggleLegend,
+    /// Quit; unsaved changes are lost, as there is no prompt.
     Quit,
     /// `Ctrl-C`: quit the same way `q` does.
     CtrlC,
@@ -35,9 +37,10 @@ pub enum EditAction {
 /// key does nothing in the first cut.
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
-/// (right) move the cursor; `Space` toggles; `s` saves; `q` quits; `Ctrl-C`
-/// quits like `q`. No other key does anything, and neither does mouse
-/// input, which `app.rs` resolves by position instead.
+/// (right) move the cursor; `Space` toggles; `s` saves; `Esc` toggles the
+/// legend; `q` quits; `Ctrl-C` quits like `q`. No other key does anything,
+/// and neither does mouse input, which `app.rs` resolves by position
+/// instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     let tuinix::Input::Key(key) = input else {
         return None;
@@ -62,6 +65,7 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
         tuinix::KeyCode::Char('f') => Some(EditAction::MoveRight),
         tuinix::KeyCode::Char(' ') => Some(EditAction::Toggle),
         tuinix::KeyCode::Char('s') => Some(EditAction::Save),
+        tuinix::KeyCode::Escape => Some(EditAction::ToggleLegend),
         tuinix::KeyCode::Char('q') => Some(EditAction::Quit),
         _ => None,
     }
@@ -83,6 +87,7 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
             state.move_to(x, y);
         }
         EditAction::Toggle => state.toggle(),
+        EditAction::ToggleLegend => state.toggle_legend(),
         EditAction::Save | EditAction::Quit | EditAction::CtrlC => {}
     }
 }

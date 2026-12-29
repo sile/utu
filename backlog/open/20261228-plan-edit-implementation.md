@@ -63,7 +63,11 @@ save step is built on it.
       for it and the gaps beside the rows are blank. Widths are measured
       with `unicode-width` (a new dependency), since tuinix trusts the
       width it is given; the legend needs the whole screen, not just the
-      canvas, to hold it.
+      canvas, to hold it. `Esc` toggles it, as `kk`'s `LegendToggle` does:
+      `EditState` holds `legend_visible` (starting `true`),
+      `EditAction::ToggleLegend` flips it, and `paint_legend` skips the
+      legend when it is hidden; the legend's own rows are not changed for
+      it (`kk` marks `Esc` only in the bottom border).
 - [x] Add `app.rs` in the binary and the `edit` subcommand in `main.rs`:
       `main.rs` parses `<FILE>` and `-i` (with no `-i` the first sprite of
       the root is picked, as the RFC says), builds the state, and hands
@@ -85,7 +89,8 @@ save step is built on it.
       column after the canvas origin) turned into `EditAction::CursorTo`;
       other buttons, the wheel, clicks outside the canvas and drags are
       ignored. Done with the `app.rs` step: `handle_mouse` uses
-      `EditScreen::cell_at`; the message line does not paint yet.
+      `EditScreen::cell_at`; the message line does not paint yet. `Esc`
+      toggling the legend was added later, on the same path.
 - [x] Add saving: build the changed document, write it through
       `document.rs`'s `format`, show a write failure on the message line
       and stay dirty. utul 0.0.3's
