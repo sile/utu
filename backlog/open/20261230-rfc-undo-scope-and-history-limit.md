@@ -55,7 +55,7 @@ of what undo takes back, along with the cells and the clipboard that the
 same edit changed. Undo puts the mark back as it was before the edit; how
 exactly each edit touches the mark, whether one mark press is one step or
 merged with its neighbours, and so what each record carries, is settled
-when the mark is implemented, not here.
+in [20261230-rfc-mark](20261230-rfc-mark.md), not here.
 
 - What the record holds (the changed cells with before and after pixels,
 the mark before and after, the clipboard before and after when the edit
@@ -91,7 +91,7 @@ or a press on the cell again drops a mark. That leaves a user who marked
 the wrong cell with no undo for it, and makes undo of a cut put the cells
 back but not the mark that was cut. A mark is part of what undo takes back;
 whether one mark press is one step or merged with the presses beside it is
-left to the mark's implementation.
+settled in [20261230-rfc-mark](20261230-rfc-mark.md).
 
 **Undo does not reach the clipboard at all.** The clipboard is a single
 shape for the life of the process; not recording it keeps records smaller.

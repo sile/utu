@@ -48,11 +48,14 @@ In the first cut `Space` is always immediate; with marking, `Space` and
 under the cursor when there is not.
 
 In `utu edit` a sprite has no drawing modes (write, line, box, bucket), so the
-mark is built with the cursor alone: the mark action marks or unmarks the
-cell under the cursor, the arrows move without touching the mark, and
-marking a cell twice unmarks it. Marks can be anywhere in the sprite (a
+mark is built with the cursor alone in this cut: the mark action marks or
+unmarks the cell under the cursor, the arrows move without touching the mark,
+and marking a cell twice unmarks it. Marks can be anywhere in the sprite (a
 scatter of cells, not only a rectangle), which is what a sprite edit wants:
-the cells of a face are not a rectangle.
+the cells of a face are not a rectangle. How the user picks the cells of a
+mark (a key on the cell under the cursor, a line, a rectangle) is means that
+can be added one by one; the core of the mark is in
+[20261230-rfc-mark](20261230-rfc-mark.md).
 
 A mark is dropped when the session changes what is marked by cut/paste or by
 cancel. It changes no cell, but undo does step back through it: what undo
@@ -107,8 +110,7 @@ Undo is a history of the edits the user made, newest last. Each record is
 what the edit changed, not a copy of the grid, so a record is small however
 large the sprite is. A cursor move is not an edit and is not recorded. The
 mark is part of what undo takes back, and the details of what a record holds
-are settled with the mark in
-[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
+are settled with the mark in [20261230-rfc-mark](20261230-rfc-mark.md).
 
 A new edit clears the redo stack. Undo moves the newest record to redo and
 puts what it changed back; redo moves it back and puts it in again. A press
