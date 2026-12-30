@@ -27,25 +27,71 @@ struct CellChange {
     after: utul::SpritePixel,
 }
 
-/// One entry of the undo history: the cells an edit changed.
+/// One entry of the undo history: what an edit changed, and how to put it
+/// back or in again.
+///
+/// A record is a list of [`UndoStep`]s, each knowing how to revert or apply
+/// one piece of what the edit changed. The cells are what an edit changes
+/// today; a later edit that changes something other than cells adds its own
+/// step rather than changing the history.
 #[derive(Debug)]
 struct Edit {
-    /// The changed cells, in no particular order.
-    changes: Vec<CellChange>,
+    /// The steps of the edit, in the order they are reverted; applying them
+    /// runs the other way.
+    steps: Vec<UndoStep>,
 }
 
 impl Edit {
-    /// Puts the cells back to what they held before the edit.
-    fn revert(&self, cells: &mut utul::SpritePixels) {
-        for change in &self.changes {
-            set_pixel(cells, change.x, change.y, change.before);
+    /// Puts back what the edit changed, to what it was before the edit.
+    fn revert(&self, state: &mut UndoState) {
+        for step in &self.steps {
+            step.revert(state);
         }
     }
 
-    /// Puts the cells back to what they held after the edit.
-    fn apply(&self, cells: &mut utul::SpritePixels) {
-        for change in &self.changes {
-            set_pixel(cells, change.x, change.y, change.after);
+    /// Puts what the edit changed back in, to what it was after the edit.
+    fn apply(&self, state: &mut UndoState) {
+        for step in self.steps.iter().rev() {
+            step.apply(state);
+        }
+    }
+}
+
+/// The parts of the session an [`UndoStep`] can put a value into. A step
+/// takes only the parts it changed, so adding a part for a later edit does
+/// not touch the steps that are already here.
+struct UndoState<'a> {
+    /// The cells being edited.
+    cells: &'a mut utul::SpritePixels,
+}
+
+/// One thing an edit changed, with the value before and after the edit.
+#[derive(Debug)]
+enum UndoStep {
+    /// Cells the edit changed.
+    Cells(Vec<CellChange>),
+}
+
+impl UndoStep {
+    /// Puts the step back to what it was before the edit.
+    fn revert(&self, state: &mut UndoState) {
+        match self {
+            Self::Cells(changes) => {
+                for change in changes {
+                    set_pixel(state.cells, change.x, change.y, change.before);
+                }
+            }
+        }
+    }
+
+    /// Puts the step back to what it was after the edit.
+    fn apply(&self, state: &mut UndoState) {
+        match self {
+            Self::Cells(changes) => {
+                for change in changes {
+                    set_pixel(state.cells, change.x, change.y, change.after);
+                }
+            }
         }
     }
 }
@@ -362,7 +408,9 @@ impl EditState {
         let Some(edit) = self.undo.pop_back() else {
             return;
         };
-        edit.revert(&mut self.cells);
+        edit.revert(&mut UndoState {
+            cells: &mut self.cells,
+        });
         self.redo.push(edit);
         self.dirty = true;
     }
@@ -374,7 +422,9 @@ impl EditState {
         let Some(edit) = self.redo.pop() else {
             return;
         };
-        edit.apply(&mut self.cells);
+        edit.apply(&mut UndoState {
+            cells: &mut self.cells,
+        });
         self.undo.push_back(edit);
         self.dirty = true;
     }
@@ -400,7 +450,7 @@ impl EditState {
             after: pixel,
         };
         self.record(Edit {
-            changes: vec![change],
+            steps: vec![UndoStep::Cells(vec![change])],
         });
         set_pixel(&mut self.cells, self.x, self.y, pixel);
         self.dirty = true;
