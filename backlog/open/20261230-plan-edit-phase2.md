@@ -16,12 +16,23 @@ The design is the RFC's. The key bindings and legend notation are left to a
 separate RFC by the RFC itself; until that arrives, the candidate keys the
 RFC names (`;` mark, `x` cut, `d` delete, `y` paste, `u` undo, `C-u` redo,
 `g` cancel) are used for the new actions, so the first cut's legend rows
-change to the new keys and the binding RFC decides whether to keep them. The
-RFC's `Delete` blanks the marked cells, so with nothing marked it does
-nothing; the plan keeps that and does not give `Delete` another meaning.
+change to the new keys and the binding RFC decides whether to keep them.
+Quitting is `Ctrl-C` alone: `q` is a plain letter one mistyped key away from
+the letters the editor now uses, and a stray `q` would lose unsaved edits
+with no prompt, so `q` stops resolving and leaves the legend. That is settled
+here, not left to the binding RFC. The RFC's `Delete` blanks the marked
+cells, so with nothing marked it does nothing; the plan keeps that and does
+not give `Delete` another meaning.
 
 ## Steps
 
+- [ ] Drop `q` as a quitting key in `edit_action.rs`: `action_for_input` no
+      longer resolves `q` to `Quit`, and `Quit` is removed so that `Ctrl-C`
+      alone quits (`CtrlC` is what `app.rs` exits on). The legend row `│q quit`
+      goes and the legend notes `^C quit` in its bottom border (the spelling of
+      the border is settled in the step). Tests in `tests/edit_action.rs`
+      check that `q` gives `None` and `Ctrl-C` still quits, and
+      `tests/edit_render.rs` the legend.
 - [ ] Split `EditState::toggle` into `ink` and `blank` in `edit_state.rs`, and
       `EditAction::Toggle` into `Ink` and `Blank` in `edit_action.rs`: `Space`
       resolves to `Ink` and `Backspace` to `Blank`. A press that finds the cell
@@ -70,9 +81,10 @@ nothing; the plan keeps that and does not give `Delete` another meaning.
       compare the reversed mark cell and the legend rows.
 - [ ] Check the whole thing by hand against `doodles/cat.json` and
       `doodles/suicame.json` in a terminal: ink/blank, mark a scatter, cut and
-      paste, delete, undo/redo through a save, cancel a mark, and the legend.
-      Run `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` and
-      the rustdoc warnings check.
+      paste, delete, undo/redo through a save, cancel a mark, the legend, and
+      that `q` does nothing and `Ctrl-C` quits. Run `cargo fmt --check`,
+      `cargo clippy --all-targets`, `cargo test` and the rustdoc warnings
+      check.
 
 ## Notes
 
@@ -84,6 +96,9 @@ nothing; the plan keeps that and does not give `Delete` another meaning.
   a paste writes, putting the shape down at once at the cursor.
 - The history bound is left to the implementation; a small fixed number of
   edits (or no bound at all in this cut) is settled in the history step.
+- Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
+  stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
+  from the letters the editor now uses.
 - Cut the paste step first if the plan turns out too big: undo, cancel and
   mark are useful without cut and paste.
 
