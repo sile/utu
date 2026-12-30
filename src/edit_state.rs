@@ -11,7 +11,7 @@ use crate::load::{LoadError, load};
 
 /// How many edits the undo history keeps; older ones are dropped from the
 /// bottom of the undo stack as new edits arrive.
-const HISTORY_LIMIT: usize = 100;
+const HISTORY_LIMIT: usize = 1000;
 
 /// One cell an edit changed: where it is in the sprite, and the pixel it
 /// held before and after the edit.

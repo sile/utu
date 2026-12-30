@@ -54,10 +54,10 @@ marking a cell twice unmarks it. Marks can be anywhere in the sprite (a
 scatter of cells, not only a rectangle), which is what a sprite edit wants:
 the cells of a face are not a rectangle.
 
-A mark is not an edit: it changes no cell, so undo does not step back through
-it. It is state of the session like the cursor, and is dropped when the
-session changes what is marked by cut/paste or by cancel. What undo takes
-back is settled in [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
+A mark is dropped when the session changes what is marked by cut/paste or by
+cancel. It changes no cell, but undo does step back through it: what undo
+takes back, and the length of the history, is settled in
+[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 A **pending state** is something the user started and has not yet been
 finished: a mark is one, and a paste waiting for a key (the paste RFC) will
@@ -74,7 +74,7 @@ bindings:
 Ink                  write ink under the cursor, or in every marked cell
 Blank                write a blank under the cursor, or in every marked cell
 Mark                 a cell under the cursor: toggle it in the mark
-Undo                 change the cells back to what they held before the last edit
+Undo                 put back what the last edit changed (cells, mark, clipboard)
 Redo                 put the last undone edit back
 Cut                  lift the marked cells into the clipboard, leave them blank
 Delete               blank the marked cells, keep nothing
@@ -87,7 +87,10 @@ Cancel               break off what is pending, return to a neutral state
 cell that already holds the pixel is left alone, and the press is not
 recorded in the undo history. With a mark `Ink` and `Blank` write every
 marked cell in one edit, and the mark stays (cut and delete drop it; cancel
-drops it without an edit).
+drops it without an edit). The mark, the clipboard and a flip of the cells
+are part of what undo takes back; the history's length is 1000 edits. Both
+are settled in
+[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 `Cancel` is the editor's general cancel, as Emacs's `C-g`: a user who wants to
 break off what they are doing gets a neutral state to start again from. What
@@ -100,17 +103,18 @@ picks nor rejects any of them.
 
 ### Undo and redo
 
-Undo is a history of the edits the user made, newest last: the edits that
-changed a cell, not the cursor moves and not the marks. Each record is the
-cells it changed and what they held before and after, not a copy of the
-grid, so a record is small however large the sprite is.
+Undo is a history of the edits the user made, newest last. Each record is
+what the edit changed — the cells it wrote with what they held before and
+after, and the mark and clipboard when it changed them — not a copy of the
+grid, so a record is small however large the sprite is. A cursor move is not
+an edit and is not recorded; a mark press is.
 
 A new edit clears the redo stack. Undo moves the newest record to redo and
-puts the cells back; redo moves it back and puts the cells in again. A press
-that changes no cell (the cell already holds the pixel it writes) records
-nothing. How long the history is kept is left to the implementation;
-[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md)
-settles it.
+puts what it changed back; redo moves it back and puts it in again. A press
+that changes nothing records nothing. How long the history is kept and what
+it holds are settled in
+[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md):
+1000 edits, and the mark and clipboard as well as the cells.
 
 Undo after a save: the file holds what was saved, the grid holds what was
 undone, and `*` comes back on the status line. `s` writes the undone state;
@@ -146,9 +150,10 @@ what is still pending.
 
 What it drops is everything pending: the mark, and the paste waiting for a
 key that the paste RFC adds. It does not undo anything that is already an
-edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete` or `Paste` is in the
-history, and `Undo` is what takes it back; the cursor stays where it is; the
-history and the clipboard are left alone. With nothing pending the editor is
+edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete`, `Paste`, a flip or a
+`;` is in the history, and `Undo` is what takes it back; the cursor stays
+where it is; the history and the clipboard are left alone. Dropping the mark
+is not an edit and records nothing. With nothing pending the editor is
 already neutral and cancel does nothing.
 
 Each RFC that adds a pending state says so, so that cancel knows to drop it.

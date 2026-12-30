@@ -53,7 +53,7 @@ not give `Delete` another meaning.
       by `mark_saved`), so undo after a save brings the `*` back. Tests cover
       undo/redo of an edit, the redo stack cleared by a new edit, an edit that
       changes no cell recording nothing, and undo after `mark_saved` making the
-      state dirty again. Settled while implementing: the history keeps 100
+      state dirty again. Settled while implementing: the history keeps 1000
       edits (`HISTORY_LIMIT`), and `undo`/`redo` mark the state dirty.
 - [ ] Add the mark and the clipboard to `edit_state.rs`: a mark is a set of
       `(x, y)` cells, `mark()` toggles the cell under the cursor in it, and a
@@ -64,10 +64,17 @@ not give `Delete` another meaning.
       into the clipboard and blanks them in one edit; `delete` blanks them and
       leaves the clipboard alone; `paste` writes the shape at the cursor (its
       top-left corner on the cursor, the cursor not moving), drops what does
-      not fit and keeps the clipboard. Tests cover a scatter mark, marking the
-      same cell twice unmarking it, cut/delete/cancel, paste at the cursor and
-      at the bottom-right corner with the overflow dropped, and paste keeping
-      the clipboard for a second paste.
+      not fit and keeps the clipboard.
+      `Edit` carries the mark and the clipboard as well as the cells: `;`
+      records the mark change, `cut` records the cells, the mark and the
+      clipboard, `delete` the cells and the mark, `paste` the cells and the
+      mark, and `cancel` records nothing. Undo and redo put back all of what
+      the record holds (the cells, the mark and, for `cut`, the clipboard).
+      Tests cover a scatter mark, marking the same cell twice unmarking it,
+      cut/delete/cancel, paste at the cursor and at the bottom-right corner
+      with the overflow dropped, paste keeping the clipboard for a second
+      paste, and undo/redo of `;`, `cut`, `delete` and `paste` putting the
+      cells, the mark and the clipboard back.
 - [ ] Add the new actions to `edit_action.rs`: `Mark`, `Undo`, `Redo`,
       `Cut`, `Delete`, `Paste`, `Cancel`, and `apply_action` applying them.
       The candidate keys of the RFC (`;` mark, `x` cut, `d` delete, `y` paste,
@@ -97,11 +104,18 @@ not give `Delete` another meaning.
 - Paste's driving (immediate or a pending mode waiting for a key) and its
   preview are left to the paste RFC by the RFC; this plan implements only what
   a paste writes, putting the shape down at once at the cursor.
-- The history bound is left to the implementation; a small fixed number of
-  edits (or no bound at all in this cut) is settled in the history step.
+- The history bound is settled in
+  [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
+  1000 edits. Undo also takes back the mark, the clipboard and a flip (the
+  cells) as the same RFC says, so the step that adds the mark, the clipboard
+  and a flip records them in the same `Edit` as the cells.
 - Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
   stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
   from the letters the editor now uses.
+- A flip (invert) of the marked cells or the cell under the cursor is part of
+  what undo takes back, but this phase 2 plan has no flip step: no edit in it
+  flips cells. A flip RFC and its steps add the action, which records in the
+  same `Edit` as `Ink`/`Blank`.
 - Cut the paste step first if the plan turns out too big: undo, cancel and
   mark are useful without cut and paste.
 
