@@ -37,7 +37,7 @@ const LEGEND: &[&str] = &[
     "│f →",
     "│␣ toggle",
     "│s save",
-    "│q quit",
+    "│^c quit",
     "└──── Esc ─────",
 ];
 

@@ -95,7 +95,7 @@ fn the_emacs_letters_move_the_cursor_without_ctrl() {
 }
 
 #[test]
-fn space_toggles_s_saves_esc_toggles_the_legend_q_and_ctrl_c_quit() {
+fn space_toggles_s_saves_esc_toggles_the_legend_and_ctrl_c_quits() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char(' '))),
         Some(utu::EditAction::Toggle)
@@ -109,13 +109,14 @@ fn space_toggles_s_saves_esc_toggles_the_legend_q_and_ctrl_c_quit() {
         Some(utu::EditAction::ToggleLegend)
     );
     assert_eq!(
-        utu::action_for_input(&key(KeyCode::Char('q'))),
-        Some(utu::EditAction::Quit)
-    );
-    assert_eq!(
         utu::action_for_input(&ctrl('c')),
         Some(utu::EditAction::CtrlC)
     );
+}
+
+#[test]
+fn q_no_longer_quits() {
+    assert_eq!(utu::action_for_input(&key(KeyCode::Char('q'))), None);
 }
 
 #[test]
@@ -173,13 +174,12 @@ fn applying_actions_moves_and_toggles_the_state() {
 }
 
 #[test]
-fn applying_a_save_quit_or_ctrl_c_leaves_the_state_alone() {
+fn applying_a_save_or_ctrl_c_leaves_the_state_alone() {
     in_scratch(|| {
         let path = write("leave.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         utu::apply_action(&mut state, utu::EditAction::Save);
-        utu::apply_action(&mut state, utu::EditAction::Quit);
         utu::apply_action(&mut state, utu::EditAction::CtrlC);
 
         assert_eq!((state.x(), state.y()), (0, 0));

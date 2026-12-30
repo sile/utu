@@ -27,9 +27,11 @@ pub enum EditAction {
     Save,
     /// Show the legend when it is hidden, and hide it when it is shown.
     ToggleLegend,
-    /// Quit; unsaved changes are lost, as there is no prompt.
-    Quit,
-    /// `Ctrl-C`: quit the same way `q` does.
+    /// `Ctrl-C`: quit; unsaved changes are lost, as there is no prompt.
+    ///
+    /// It is the only key that quits: a plain-letter quitting key would be
+    /// one mistyped key away from the editing keys, and a stray press would
+    /// lose unsaved edits with no prompt.
     CtrlC,
 }
 
@@ -38,9 +40,8 @@ pub enum EditAction {
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` toggles; `s` saves; `Esc` toggles the
-/// legend; `q` quits; `Ctrl-C` quits like `q`. No other key does anything,
-/// and neither does mouse input, which `app.rs` resolves by position
-/// instead.
+/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing
+/// either, which `app.rs` resolves by position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     let tuinix::Input::Key(key) = input else {
         return None;
@@ -66,13 +67,12 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
         tuinix::KeyCode::Char(' ') => Some(EditAction::Toggle),
         tuinix::KeyCode::Char('s') => Some(EditAction::Save),
         tuinix::KeyCode::Escape => Some(EditAction::ToggleLegend),
-        tuinix::KeyCode::Char('q') => Some(EditAction::Quit),
         _ => None,
     }
 }
 
 /// Applies `action` to `state`: the moves and the toggle change the state,
-/// while `Save`, `Quit` and `CtrlC` need the terminal or the file and are
+/// while `Save` and `CtrlC` need the terminal or the file and are
 /// left to `app.rs`.
 pub fn apply_action(state: &mut EditState, action: EditAction) {
     match action {
@@ -88,6 +88,6 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
         }
         EditAction::Toggle => state.toggle(),
         EditAction::ToggleLegend => state.toggle_legend(),
-        EditAction::Save | EditAction::Quit | EditAction::CtrlC => {}
+        EditAction::Save | EditAction::CtrlC => {}
     }
 }

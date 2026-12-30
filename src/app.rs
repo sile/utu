@@ -143,7 +143,7 @@ impl App {
             return;
         };
         match action {
-            utu::EditAction::Quit | utu::EditAction::CtrlC => self.exit = true,
+            utu::EditAction::CtrlC => self.exit = true,
             utu::EditAction::Save => self.save(),
             action => {
                 // Any edit the state takes clears the message of a failed
