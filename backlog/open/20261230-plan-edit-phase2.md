@@ -1,0 +1,91 @@
+# Plan: Implement the second-cut `utu edit` — undo, cancel, mark, cut and paste
+
+## Goal
+
+After the first cut (cursor, toggle, save), `utu edit` gains the editing
+basics the phase 2 RFC settles: `Space` writes ink and `Backspace` writes a
+blank cell (replacing the toggle), the cells can be marked with a scatter of
+`;`, `Cut`/`Delete`/`Paste` work on the mark and an in-memory clipboard,
+undo/redo record every edit, and `Cancel` (as Emacs's `C-g`) drops whatever
+is pending and returns to a neutral state. The RFC is
+[20261230-rfc-edit-phase2.md](../open/20261230-rfc-edit-phase2.md); the details
+it leaves small — the key bindings, the legend rows, the history bound — are
+settled here, as the implementation goes.
+
+The design is the RFC's. The key bindings and legend notation are left to a
+separate RFC by the RFC itself; until that arrives, the candidate keys the
+RFC names (`;` mark, `x` cut, `d` delete, `y` paste, `u` undo, `C-u` redo,
+`g` cancel) are used for the new actions, so the first cut's legend rows
+change to the new keys and the binding RFC decides whether to keep them. The
+RFC's `Delete` blanks the marked cells, so with nothing marked it does
+nothing; the plan keeps that and does not give `Delete` another meaning.
+
+## Steps
+
+- [ ] Split `EditState::toggle` into `ink` and `blank` in `edit_state.rs`, and
+      `EditAction::Toggle` into `Ink` and `Blank` in `edit_action.rs`: `Space`
+      resolves to `Ink` and `Backspace` to `Blank`. A press that finds the cell
+      already holding the pixel it writes does nothing and leaves the state
+      clean. Tests in `tests/edit_state.rs` and `tests/edit_action.rs` cover
+      `Space`/`Backspace` resolving to the two actions, a press on a cell that
+      already holds the pixel, and a press that changes it. The first cut's
+      toggle tests in both files are rewritten for the two actions.
+- [ ] Add the history to `edit_state.rs`: an `Edit` record of the changed
+      cells with their before and after pixels, an undo stack and a redo stack
+      (the history bound is left to the implementation; a small bound is
+      enough), `undo()` and `redo()` methods. Each edit records one `Edit` and
+      clears the redo stack; undo moves the newest record to redo and puts the
+      before pixels back; redo moves it back and puts the after pixels in
+      again. `is_dirty` stays what the first cut has (set by an edit, cleared
+      by `mark_saved`), so undo after a save brings the `*` back. Tests cover
+      undo/redo of an edit, the redo stack cleared by a new edit, an edit that
+      changes no cell recording nothing, and undo after `mark_saved` making the
+      state dirty again.
+- [ ] Add the mark and the clipboard to `edit_state.rs`: a mark is a set of
+      `(x, y)` cells, `mark()` toggles the cell under the cursor in it, and a
+      `Clip` is a set of offsets from its top-left corner with a pixel each.
+      Add `cut()`, `delete()`, `paste()`, `cancel()`, and `EditState::cancel`
+      drops what is pending (the mark for now, and the paste's pending state
+      once the paste RFC exists) in one place. `cut` lifts the marked cells
+      into the clipboard and blanks them in one edit; `delete` blanks them and
+      leaves the clipboard alone; `paste` writes the shape at the cursor (its
+      top-left corner on the cursor, the cursor not moving), drops what does
+      not fit and keeps the clipboard. Tests cover a scatter mark, marking the
+      same cell twice unmarking it, cut/delete/cancel, paste at the cursor and
+      at the bottom-right corner with the overflow dropped, and paste keeping
+      the clipboard for a second paste.
+- [ ] Add the new actions to `edit_action.rs`: `Mark`, `Undo`, `Redo`,
+      `Cut`, `Delete`, `Paste`, `Cancel`, and `apply_action` applying them.
+      The candidate keys of the RFC (`;` mark, `x` cut, `d` delete, `y` paste,
+      `u` undo, `C-u` redo, `g` cancel) are resolved until the binding RFC;
+      `delete` with nothing marked does nothing (it is the mark that `delete`
+      blanks), and `cancel` with nothing pending does nothing. Tests resolve
+      each key and check the state after each action.
+- [ ] Paint the mark in `edit_render.rs`: a marked cell is drawn as a
+      reversed cell, the cursor stays the terminal's cursor as the RFC says,
+      and the legend's rows are updated to the new keys (the space key reads
+      `␣ ink`, `Backspace` reads `⌫ blank`; the mark, cut, delete, paste, undo,
+      redo and cancel rows are added). How the new rows are spelled and
+      ordered is settled here; the binding RFC is left to change it. Tests
+      compare the reversed mark cell and the legend rows.
+- [ ] Check the whole thing by hand against `doodles/cat.json` and
+      `doodles/suicame.json` in a terminal: ink/blank, mark a scatter, cut and
+      paste, delete, undo/redo through a save, cancel a mark, and the legend.
+      Run `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` and
+      the rustdoc warnings check.
+
+## Notes
+
+- The RFC's key bindings are candidates only; the binding RFC, not this plan,
+  settles them. If it arrives with other keys the bindings in
+  `edit_action.rs` and the legend rows change then, not here.
+- Paste's driving (immediate or a pending mode waiting for a key) and its
+  preview are left to the paste RFC by the RFC; this plan implements only what
+  a paste writes, putting the shape down at once at the cursor.
+- The history bound is left to the implementation; a small fixed number of
+  edits (or no bound at all in this cut) is settled in the history step.
+- Cut the paste step first if the plan turns out too big: undo, cancel and
+  mark are useful without cut and paste.
+
+## Outcome
+
