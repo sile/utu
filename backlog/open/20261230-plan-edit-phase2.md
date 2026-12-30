@@ -64,10 +64,11 @@ not give `Delete` another meaning.
       as `(undoable, redoable)` counts, and `app.rs` puts a message for undo
       and redo on the message line with the counts, as `undo 2` or
       `undo 2 (1 redo)` (the redo count left out when it is 0). The legend
-      gains `│u undo` and `│^u redo`. Tests in `tests/edit_action.rs` resolve
+      row `│␣ toggle` becomes `│␣ ink`, and gains `│⌫ blank`, `│u undo` and
+      `│^u redo`. Tests in `tests/edit_action.rs` resolve
       the keys and apply them, `tests/edit_state.rs` counts the history, and
       `tests/edit_render.rs` checks the legend rows. Settled while
-      implementing: the message reads `undo 2 (1 redo)`, and the legend is 10
+      implementing: the message reads `undo 2 (1 redo)`, and the legend is 11
       rows by 15 columns.
 - [ ] Add the mark and the clipboard to `edit_state.rs`: a mark is a set of
       `(x, y)` cells, `mark()` toggles the cell under the cursor in it, and a
@@ -100,9 +101,9 @@ not give `Delete` another meaning.
       each key and check the state after each action.
 - [ ] Paint the mark in `edit_render.rs`: a marked cell is drawn as a
       reversed cell, the cursor stays the terminal's cursor as the RFC says,
-      and the legend's rows are updated to the new keys (the space key reads
-      `␣ ink`, `Backspace` reads `⌫ blank`; the mark, cut, delete, paste, undo,
-      redo and cancel rows are added). How the new rows are spelled and
+      and the legend's rows are updated to the new keys (`␣ ink` and
+      `⌫ blank` are already in from the undo step; the mark, cut, delete,
+      paste and cancel rows are added). How the new rows are spelled and
       ordered is settled here; the binding RFC is left to change it. Tests
       compare the reversed mark cell and the legend rows.
 - [ ] Check the whole thing by hand against `doodles/cat.json` and
