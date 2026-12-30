@@ -57,6 +57,18 @@ not give `Delete` another meaning.
       changes no cell recording nothing, and undo after `mark_saved` making the
       state dirty again. Settled while implementing: the history keeps 1000
       edits (`HISTORY_LIMIT`), and `undo`/`redo` mark the state dirty.
+- [x] Bind undo and redo to the keys before the rest of the actions:
+      `EditAction::Undo` and `Redo` in `edit_action.rs`, `u` resolving to
+      `Undo` and `Ctrl-u` to `Redo`, and `apply_action` calling `undo()` and
+      `redo()`. `EditState` gains `undo_len()`, `redo_len()` and `history()`
+      as `(undoable, redoable)` counts, and `app.rs` puts a message for undo
+      and redo on the message line with the counts, as `undo 2` or
+      `undo 2 (1 redo)` (the redo count left out when it is 0). The legend
+      gains `│u undo` and `│^u redo`. Tests in `tests/edit_action.rs` resolve
+      the keys and apply them, `tests/edit_state.rs` counts the history, and
+      `tests/edit_render.rs` checks the legend rows. Settled while
+      implementing: the message reads `undo 2 (1 redo)`, and the legend is 10
+      rows by 15 columns.
 - [ ] Add the mark and the clipboard to `edit_state.rs`: a mark is a set of
       `(x, y)` cells, `mark()` toggles the cell under the cursor in it, and a
       `Clip` is a set of offsets from its top-left corner with a pixel each.
@@ -76,10 +88,11 @@ not give `Delete` another meaning.
       with the overflow dropped, paste keeping the clipboard for a second
       paste, and undo of a mark change and of cut/delete/paste putting the
       mark back.
-- [ ] Add the new actions to `edit_action.rs`: `Mark`, `Undo`, `Redo`,
-      `Cut`, `Delete`, `Paste`, `Cancel`, and `apply_action` applying them.
+- [ ] Add the remaining new actions to `edit_action.rs`: `Mark`, `Cut`,
+      `Delete`, `Paste`, `Cancel`, and `apply_action` applying them (`Undo`
+      and `Redo` are already bound).
       The candidate keys of the RFC (`;` for mark as a candidate only, `x`
-      cut, `d` delete, `y` paste, `u` undo, `C-u` redo, `g` cancel) are
+      cut, `d` delete, `y` paste, `g` cancel) are
       resolved until the binding RFC, which settles the mark key; the plan
       does not decide that it is `;`;
       `delete` with nothing marked does nothing (it is the mark that `delete`
