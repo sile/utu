@@ -43,7 +43,7 @@ not give `Delete` another meaning.
       `Space`/`Backspace` resolving to the two actions, a press on a cell that
       already holds the pixel, and a press that changes it. The first cut's
       toggle tests in both files are rewritten for the two actions.
-- [ ] Add the history to `edit_state.rs`: an `Edit` record of the changed
+- [x] Add the history to `edit_state.rs`: an `Edit` record of the changed
       cells with their before and after pixels, an undo stack and a redo stack
       (the history bound is left to the implementation; a small bound is
       enough), `undo()` and `redo()` methods. Each edit records one `Edit` and
@@ -53,7 +53,8 @@ not give `Delete` another meaning.
       by `mark_saved`), so undo after a save brings the `*` back. Tests cover
       undo/redo of an edit, the redo stack cleared by a new edit, an edit that
       changes no cell recording nothing, and undo after `mark_saved` making the
-      state dirty again.
+      state dirty again. Settled while implementing: the history keeps 100
+      edits (`HISTORY_LIMIT`), and `undo`/`redo` mark the state dirty.
 - [ ] Add the mark and the clipboard to `edit_state.rs`: a mark is a set of
       `(x, y)` cells, `mark()` toggles the cell under the cursor in it, and a
       `Clip` is a set of offsets from its top-left corner with a pixel each.

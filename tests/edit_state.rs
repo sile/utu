@@ -219,6 +219,122 @@ fn writing_the_pixel_a_cell_already_holds_leaves_it_clean() {
 }
 
 #[test]
+fn undo_puts_the_cell_back_and_redo_puts_it_in_again() {
+    in_scratch(|| {
+        let path = write("undo.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.blank();
+        assert_eq!(
+            state.cells().lines()[0].pixels()[0],
+            utul::SpritePixel::Blank
+        );
+
+        state.undo();
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+
+        state.redo();
+        assert_eq!(
+            state.cells().lines()[0].pixels()[0],
+            utul::SpritePixel::Blank
+        );
+    });
+}
+
+#[test]
+fn undo_and_redo_walk_through_several_edits() {
+    in_scratch(|| {
+        let path = write("undo_many.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.move_right();
+        state.ink();
+        state.move_down();
+        state.ink();
+
+        state.undo();
+        assert_eq!(
+            state.cells().lines()[1].pixels()[1],
+            utul::SpritePixel::Blank
+        );
+        assert_eq!(state.cells().lines()[0].pixels()[1], utul::SpritePixel::Ink);
+
+        state.undo();
+        assert_eq!(
+            state.cells().lines()[0].pixels()[1],
+            utul::SpritePixel::Blank
+        );
+
+        state.redo();
+        assert_eq!(state.cells().lines()[0].pixels()[1], utul::SpritePixel::Ink);
+        state.redo();
+        assert_eq!(state.cells().lines()[1].pixels()[1], utul::SpritePixel::Ink);
+    });
+}
+
+#[test]
+fn a_new_edit_clears_the_redo_stack() {
+    in_scratch(|| {
+        let path = write("redo_clear.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.blank();
+        state.undo();
+        state.move_right();
+        state.ink();
+
+        state.redo();
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+    });
+}
+
+#[test]
+fn an_edit_that_changes_no_cell_records_nothing() {
+    in_scratch(|| {
+        let path = write("no_record.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // The top-left cell is already `⬛`: this changes nothing and
+        // records nothing, so there is nothing to undo.
+        state.ink();
+        state.undo();
+
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn undo_after_a_save_makes_the_state_dirty_again() {
+    in_scratch(|| {
+        let path = write("undo_save.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.blank();
+        state.mark_saved();
+        assert!(!state.is_dirty());
+
+        state.undo();
+        assert!(state.is_dirty());
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+    });
+}
+
+#[test]
+fn undo_and_redo_with_nothing_to_do_do_nothing() {
+    in_scratch(|| {
+        let path = write("empty_history.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.undo();
+        state.redo();
+
+        assert!(!state.is_dirty());
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+    });
+}
+
+#[test]
 fn the_cursor_is_a_position_over_the_sprite() {
     in_scratch(|| {
         let path = write("cursor.json", TWO_BY_TWO);

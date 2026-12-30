@@ -4,8 +4,78 @@
 //! and turns input into changes of it, and the tests cover it without a
 //! terminal.
 
+use std::collections::VecDeque;
+
 use crate::document::format;
 use crate::load::{LoadError, load};
+
+/// How many edits the undo history keeps; older ones are dropped from the
+/// bottom of the undo stack as new edits arrive.
+const HISTORY_LIMIT: usize = 100;
+
+/// One cell an edit changed: where it is in the sprite, and the pixel it
+/// held before and after the edit.
+#[derive(Clone, Copy, Debug)]
+struct CellChange {
+    /// The cell's x: how many cells right of the left edge.
+    x: u32,
+    /// The cell's y: how many cells down from the top edge.
+    y: u32,
+    /// The pixel the cell held before the edit.
+    before: utul::SpritePixel,
+    /// The pixel the cell held after the edit.
+    after: utul::SpritePixel,
+}
+
+/// One entry of the undo history: the cells an edit changed.
+#[derive(Debug)]
+struct Edit {
+    /// The changed cells, in no particular order.
+    changes: Vec<CellChange>,
+}
+
+impl Edit {
+    /// Puts the cells back to what they held before the edit.
+    fn revert(&self, cells: &mut utul::SpritePixels) {
+        for change in &self.changes {
+            set_pixel(cells, change.x, change.y, change.before);
+        }
+    }
+
+    /// Puts the cells back to what they held after the edit.
+    fn apply(&self, cells: &mut utul::SpritePixels) {
+        for change in &self.changes {
+            set_pixel(cells, change.x, change.y, change.after);
+        }
+    }
+}
+
+/// Writes `pixel` to the cell at `x`, `y` of `cells`, leaving the rest of
+/// the grid alone. Does nothing when the cell is outside the sprite, which
+/// a recorded change never is.
+fn set_pixel(cells: &mut utul::SpritePixels, x: u32, y: u32, pixel: utul::SpritePixel) {
+    let Some(line) = cells.lines().get(y as usize) else {
+        return;
+    };
+    let mut pixels = line.pixels().to_vec();
+    let Some(cell) = pixels.get_mut(x as usize) else {
+        return;
+    };
+    *cell = pixel;
+    let lines = cells
+        .lines()
+        .iter()
+        .enumerate()
+        .map(|(at, line)| {
+            if at == y as usize {
+                utul::SpriteLine::new(pixels.clone())
+            } else {
+                line.clone()
+            }
+        })
+        .collect();
+    *cells = utul::SpritePixels::new(lines).expect("every row keeps its length");
+}
 
 /// Why an editing session could not be opened.
 #[derive(Debug)]
@@ -80,6 +150,11 @@ pub struct EditState {
     dirty: bool,
     /// Whether the legend is shown: `Esc` toggles it.
     legend_visible: bool,
+    /// The edits made so far, oldest first; the newest is at the back.
+    undo: VecDeque<Edit>,
+    /// The edits undone and not yet redone, most recently undone at the
+    /// back.
+    redo: Vec<Edit>,
 }
 
 impl EditState {
@@ -131,6 +206,8 @@ impl EditState {
             y: 0,
             dirty: false,
             legend_visible: true,
+            undo: VecDeque::new(),
+            redo: Vec::new(),
         })
     }
 
@@ -277,35 +354,66 @@ impl EditState {
         self.write(utul::SpritePixel::Blank);
     }
 
+    /// Undoes the newest edit: puts the cells it changed back to what they
+    /// held before it, and moves the record to the redo stack. Marks the
+    /// session dirty, so that undoing past a save brings the `*` back. Does
+    /// nothing when there is no edit to undo.
+    pub fn undo(&mut self) {
+        let Some(edit) = self.undo.pop_back() else {
+            return;
+        };
+        edit.revert(&mut self.cells);
+        self.redo.push(edit);
+        self.dirty = true;
+    }
+
+    /// Redoes the newest undone edit: puts the cells it changed back to what
+    /// they held after it, and moves the record back to the undo stack. Does
+    /// nothing when there is nothing to redo.
+    pub fn redo(&mut self) {
+        let Some(edit) = self.redo.pop() else {
+            return;
+        };
+        edit.apply(&mut self.cells);
+        self.undo.push_back(edit);
+        self.dirty = true;
+    }
+
     /// Writes `pixel` to the cell under the cursor. A cell already holding
-    /// `pixel` is left as it is and the session is not marked dirty.
+    /// `pixel` is left as it is and the session is not marked dirty. A cell
+    /// that changes is recorded as one edit on the undo stack, and the redo
+    /// stack is cleared.
     fn write(&mut self, pixel: utul::SpritePixel) {
         let Some(line) = self.cells.lines().get(self.y as usize) else {
             return;
         };
-        let mut pixels = line.pixels().to_vec();
-        let x = self.x as usize;
-        let Some(cell) = pixels.get_mut(x) else {
+        let Some(&before) = line.pixels().get(self.x as usize) else {
             return;
         };
-        if *cell == pixel {
+        if before == pixel {
             return;
         }
-        *cell = pixel;
-        let lines = self
-            .cells
-            .lines()
-            .iter()
-            .enumerate()
-            .map(|(at, line)| {
-                if at == self.y as usize {
-                    utul::SpriteLine::new(pixels.clone())
-                } else {
-                    line.clone()
-                }
-            })
-            .collect();
-        self.cells = utul::SpritePixels::new(lines).expect("every row keeps its length");
+        let change = CellChange {
+            x: self.x,
+            y: self.y,
+            before,
+            after: pixel,
+        };
+        self.record(Edit {
+            changes: vec![change],
+        });
+        set_pixel(&mut self.cells, self.x, self.y, pixel);
         self.dirty = true;
+    }
+
+    /// Records `edit` on the undo stack and clears the redo stack, since a
+    /// new edit cannot be redone past. The oldest records are dropped to
+    /// keep the history within `HISTORY_LIMIT`.
+    fn record(&mut self, edit: Edit) {
+        if self.undo.len() == HISTORY_LIMIT {
+            self.undo.pop_front();
+        }
+        self.undo.push_back(edit);
+        self.redo.clear();
     }
 }
