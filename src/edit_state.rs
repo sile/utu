@@ -61,7 +61,7 @@ impl From<LoadError> for EditStateError {
 /// Only the root document is edited: the library is loaded and checked as
 /// `check` does, but the document written back on save is the root alone.
 /// The sprite's cells are copied out of the document, because utul gives no
-/// mutable access to an item; a cell is toggled in the copy until it is put
+/// mutable access to an item; a cell is written in the copy until it is put
 /// back into the document on save.
 #[derive(Debug)]
 pub struct EditState {
@@ -263,9 +263,23 @@ impl EditState {
         self.y = y.min(size.height() - 1);
     }
 
-    /// Toggles the cell under the cursor between `⬛` and `⬜`, and marks
-    /// the session dirty. Does nothing when the sprite has no cell.
-    pub fn toggle(&mut self) {
+    /// Writes `⬛` to the cell under the cursor and marks the session dirty.
+    /// Does nothing when the sprite has no cell, or when the cell already
+    /// holds `⬛`: the state stays clean then.
+    pub fn ink(&mut self) {
+        self.write(utul::SpritePixel::Ink);
+    }
+
+    /// Writes `⬜` to the cell under the cursor and marks the session dirty.
+    /// Does nothing when the sprite has no cell, or when the cell already
+    /// holds `⬜`: the state stays clean then.
+    pub fn blank(&mut self) {
+        self.write(utul::SpritePixel::Blank);
+    }
+
+    /// Writes `pixel` to the cell under the cursor. A cell already holding
+    /// `pixel` is left as it is and the session is not marked dirty.
+    fn write(&mut self, pixel: utul::SpritePixel) {
         let Some(line) = self.cells.lines().get(self.y as usize) else {
             return;
         };
@@ -274,10 +288,10 @@ impl EditState {
         let Some(cell) = pixels.get_mut(x) else {
             return;
         };
-        *cell = match *cell {
-            utul::SpritePixel::Ink => utul::SpritePixel::Blank,
-            utul::SpritePixel::Blank => utul::SpritePixel::Ink,
-        };
+        if *cell == pixel {
+            return;
+        }
+        *cell = pixel;
         let lines = self
             .cells
             .lines()

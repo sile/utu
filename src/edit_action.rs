@@ -21,8 +21,10 @@ pub enum EditAction {
     /// Move the cursor to the cell at this position, or as near to it as the
     /// sprite allows.
     CursorTo(utul::Position),
-    /// Toggle the cell under the cursor between `⬛` and `⬜`.
-    Toggle,
+    /// Write `⬛` to the cell under the cursor.
+    Ink,
+    /// Write `⬜` to the cell under the cursor.
+    Blank,
     /// Save the document.
     Save,
     /// Show the legend when it is hidden, and hide it when it is shown.
@@ -36,12 +38,13 @@ pub enum EditAction {
 }
 
 /// Turns `input` into the action its key stands for, or `None` when the
-/// key does nothing in the first cut.
+/// key does nothing.
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
-/// (right) move the cursor; `Space` toggles; `s` saves; `Esc` toggles the
-/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing
-/// either, which `app.rs` resolves by position instead.
+/// (right) move the cursor; `Space` writes ink and `Backspace` writes a
+/// blank cell; `s` saves; `Esc` toggles the legend; `Ctrl-C` quits, and no
+/// other key does. Mouse input does nothing either, which `app.rs` resolves
+/// by position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     let tuinix::Input::Key(key) = input else {
         return None;
@@ -64,15 +67,16 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
         tuinix::KeyCode::Char('n') => Some(EditAction::MoveDown),
         tuinix::KeyCode::Char('b') => Some(EditAction::MoveLeft),
         tuinix::KeyCode::Char('f') => Some(EditAction::MoveRight),
-        tuinix::KeyCode::Char(' ') => Some(EditAction::Toggle),
+        tuinix::KeyCode::Char(' ') => Some(EditAction::Ink),
+        tuinix::KeyCode::Backspace => Some(EditAction::Blank),
         tuinix::KeyCode::Char('s') => Some(EditAction::Save),
         tuinix::KeyCode::Escape => Some(EditAction::ToggleLegend),
         _ => None,
     }
 }
 
-/// Applies `action` to `state`: the moves and the toggle change the state,
-/// while `Save` and `CtrlC` need the terminal or the file and are
+/// Applies `action` to `state`: the moves and the two writes change the
+/// state, while `Save` and `CtrlC` need the terminal or the file and are
 /// left to `app.rs`.
 pub fn apply_action(state: &mut EditState, action: EditAction) {
     match action {
@@ -86,7 +90,8 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
             };
             state.move_to(x, y);
         }
-        EditAction::Toggle => state.toggle(),
+        EditAction::Ink => state.ink(),
+        EditAction::Blank => state.blank(),
         EditAction::ToggleLegend => state.toggle_legend(),
         EditAction::Save | EditAction::CtrlC => {}
     }

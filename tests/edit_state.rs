@@ -148,7 +148,7 @@ fn move_to_clamps_to_the_sprite() {
 }
 
 #[test]
-fn a_zero_by_zero_sprite_does_not_move_or_toggle() {
+fn a_zero_by_zero_sprite_does_not_move_or_write() {
     in_scratch(|| {
         let path = write(
             "empty.json",
@@ -159,7 +159,8 @@ fn a_zero_by_zero_sprite_does_not_move_or_toggle() {
         state.move_right();
         state.move_down();
         state.move_to(3, 3);
-        state.toggle();
+        state.ink();
+        state.blank();
 
         assert_eq!((state.x(), state.y()), (0, 0));
         assert!(!state.is_dirty());
@@ -167,12 +168,12 @@ fn a_zero_by_zero_sprite_does_not_move_or_toggle() {
 }
 
 #[test]
-fn toggling_changes_the_cell_under_the_cursor_and_marks_dirty() {
+fn blanking_changes_the_cell_under_the_cursor_and_marks_dirty() {
     in_scratch(|| {
-        let path = write("toggle.json", TWO_BY_TWO);
+        let path = write("blank.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        state.toggle();
+        state.blank();
 
         assert!(state.is_dirty());
         assert_eq!(
@@ -183,8 +184,36 @@ fn toggling_changes_the_cell_under_the_cursor_and_marks_dirty() {
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
         );
+    });
+}
 
-        state.toggle();
+#[test]
+fn inking_changes_the_cell_under_the_cursor_and_marks_dirty() {
+    in_scratch(|| {
+        let path = write("ink.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.move_right();
+        state.ink();
+
+        assert!(state.is_dirty());
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Ink]
+        );
+    });
+}
+
+#[test]
+fn writing_the_pixel_a_cell_already_holds_leaves_it_clean() {
+    in_scratch(|| {
+        let path = write("same.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // The top-left cell is already `⬛`.
+        state.ink();
+
+        assert!(!state.is_dirty());
         assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
     });
 }
@@ -212,11 +241,11 @@ fn save_text_writes_the_edited_cells_and_keeps_the_rest_of_the_document() {
                 {"type":"palette","name":"p","colors":[]}]"#,
         );
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-        state.toggle();
+        state.blank();
         state.mark_saved();
         state.move_right();
         state.move_down();
-        state.toggle();
+        state.ink();
 
         let text = state.save_text();
 
@@ -254,7 +283,7 @@ fn save_text_keeps_the_sprite_classes_and_leaves_the_state_dirty_until_marked() 
                 {"type":"sprite","name":"dot","classes":["ink"],"pixels":["⬛"]}]"#,
         );
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-        state.toggle();
+        state.blank();
 
         let text = state.save_text();
 

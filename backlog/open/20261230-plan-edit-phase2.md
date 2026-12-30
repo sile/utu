@@ -35,7 +35,7 @@ not give `Delete` another meaning.
       `Ctrl-C` still quits, and `tests/edit_render.rs` the legend. Settled
       while implementing: the row reads `│^c quit`, the legend is still 8 rows
       by 15 columns.
-- [ ] Split `EditState::toggle` into `ink` and `blank` in `edit_state.rs`, and
+- [x] Split `EditState::toggle` into `ink` and `blank` in `edit_state.rs`, and
       `EditAction::Toggle` into `Ink` and `Blank` in `edit_action.rs`: `Space`
       resolves to `Ink` and `Backspace` to `Blank`. A press that finds the cell
       already holding the pixel it writes does nothing and leaves the state

@@ -247,7 +247,7 @@ fn the_status_line_shows_the_path_position_name_and_dirty_mark() {
         assert!(text.starts_with("[status.json:2:1] dot"), "{text:?}");
 
         state.move_right();
-        state.toggle();
+        state.ink();
 
         let frame = utu::EditScreen::new(&state, size).frame();
         let text: String = row_cells(&frame, row).into_iter().map(|(_, c)| c).collect();

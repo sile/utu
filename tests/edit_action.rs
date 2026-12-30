@@ -95,10 +95,14 @@ fn the_emacs_letters_move_the_cursor_without_ctrl() {
 }
 
 #[test]
-fn space_toggles_s_saves_esc_toggles_the_legend_and_ctrl_c_quits() {
+fn space_inks_backspace_blanks_s_saves_esc_toggles_the_legend_and_ctrl_c_quits() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char(' '))),
-        Some(utu::EditAction::Toggle)
+        Some(utu::EditAction::Ink)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Backspace)),
+        Some(utu::EditAction::Blank)
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('s'))),
@@ -149,7 +153,7 @@ fn mouse_input_gives_none() {
 }
 
 #[test]
-fn applying_actions_moves_and_toggles_the_state() {
+fn applying_actions_moves_and_writes_the_state() {
     in_scratch(|| {
         let path = write("apply.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
@@ -164,11 +168,17 @@ fn applying_actions_moves_and_toggles_the_state() {
         );
         assert_eq!((state.x(), state.y()), (0, 1));
 
-        utu::apply_action(&mut state, utu::EditAction::Toggle);
+        utu::apply_action(&mut state, utu::EditAction::Ink);
         assert!(state.is_dirty());
         assert_eq!(
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
+        );
+
+        utu::apply_action(&mut state, utu::EditAction::Blank);
+        assert_eq!(
+            state.cells().lines()[1].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
         );
     });
 }
