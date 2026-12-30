@@ -4,8 +4,9 @@
 
 After the first cut (cursor, toggle, save), `utu edit` gains the editing
 basics the phase 2 RFC settles: `Space` writes ink and `Backspace` writes a
-blank cell (replacing the toggle), the cells can be marked with a scatter of
-`;`, `Cut`/`Delete`/`Paste` work on the mark and an in-memory clipboard,
+blank cell (replacing the toggle), the cells can be marked with a scatter
+(the mark key is not yet decided; the RFC's candidate is used for now),
+`Cut`/`Delete`/`Paste` work on the mark and an in-memory clipboard,
 undo/redo record every edit, and `Cancel` (as Emacs's `C-g`) drops whatever
 is pending and returns to a neutral state. The RFC is
 [20261230-rfc-edit-phase2.md](../open/20261230-rfc-edit-phase2.md); the details
@@ -14,8 +15,9 @@ settled here, as the implementation goes.
 
 The design is the RFC's. The key bindings and legend notation are left to a
 separate RFC by the RFC itself; until that arrives, the candidate keys the
-RFC names (`;` mark, `x` cut, `d` delete, `y` paste, `u` undo, `C-u` redo,
-`g` cancel) are used for the new actions, so the first cut's legend rows
+RFC names (`;` mark — a candidate only, not a decision that the mark key is
+`;` — `x` cut, `d` delete, `y` paste, `u` undo, `C-u` redo, `g` cancel) are
+used for the new actions, so the first cut's legend rows
 change to the new keys and the binding RFC decides whether to keep them.
 Quitting is `Ctrl-C` alone: `q` is a plain letter one mistyped key away from
 the letters the editor now uses, and a stray `q` would lose unsaved edits
@@ -76,8 +78,10 @@ not give `Delete` another meaning.
       mark back.
 - [ ] Add the new actions to `edit_action.rs`: `Mark`, `Undo`, `Redo`,
       `Cut`, `Delete`, `Paste`, `Cancel`, and `apply_action` applying them.
-      The candidate keys of the RFC (`;` mark, `x` cut, `d` delete, `y` paste,
-      `u` undo, `C-u` redo, `g` cancel) are resolved until the binding RFC;
+      The candidate keys of the RFC (`;` for mark as a candidate only, `x`
+      cut, `d` delete, `y` paste, `u` undo, `C-u` redo, `g` cancel) are
+      resolved until the binding RFC, which settles the mark key; the plan
+      does not decide that it is `;`;
       `delete` with nothing marked does nothing (it is the mark that `delete`
       blanks), and `cancel` with nothing pending does nothing. Tests resolve
       each key and check the state after each action.

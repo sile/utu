@@ -23,7 +23,7 @@ stated in terms of the grid, so it can be read as an accident of the data
 rather than a decision.
 
 Take the case the rule is written against: a user marks ten cells of a face
-with `;`, cuts them with `x`, and then presses undo to take the cut back. If
+with the mark key, cuts them, and then presses undo to take the cut back. If
 undo moves only the cells, the ten cells come back, but the mark does not
 (the cut dropped it) and neither does the clipboard (it still holds what was
 cut, or whatever it held before). The user who wanted the cut undone has to
@@ -49,11 +49,11 @@ argued with; a number written down can be changed later, on purpose.
 ### Undo takes back the edit, and the session state it changed
 
 The rule is about the object of undo, not its form: undo is not limited to
-the cells, and it includes the mark. A change to the mark — a `;` on a
+the cells, and it includes the mark. A change to the mark — a mark press on a
 cell, or a mark dropped or replaced by `Cut`, `Delete` or `Paste` — is part
 of what undo takes back, along with the cells and the clipboard that the
 same edit changed. Undo puts the mark back as it was before the edit; how
-exactly each edit touches the mark, whether a `;` press is one step or
+exactly each edit touches the mark, whether one mark press is one step or
 merged with its neighbours, and so what each record carries, is settled
 when the mark is implemented, not here.
 
@@ -85,13 +85,13 @@ who cuts ten marked cells and undoes has the cells back and no mark, and
 the clipboard still holds the cut, so the undo is half done. It also leaves
 no undo for marking at all.
 
-**A mark is not a history step; undo skips `;`.** The earlier form of this
-rule: `;` changes no cell, so undo walks past it and only `Cancel` or `;`
-again drops a mark. That leaves a user who pressed `;` on the wrong cell
-with no undo for it, and makes undo of a cut put the cells back but not the
-mark that was cut. A mark is part of what undo takes back; whether one `;`
-is one step or merged with the presses beside it is left to the mark's
-implementation.
+**A mark is not a history step; undo skips marking.** The earlier form of
+this rule: a mark changes no cell, so undo walks past it and only `Cancel`
+or a press on the cell again drops a mark. That leaves a user who marked
+the wrong cell with no undo for it, and makes undo of a cut put the cells
+back but not the mark that was cut. A mark is part of what undo takes back;
+whether one mark press is one step or merged with the presses beside it is
+left to the mark's implementation.
 
 **Undo does not reach the clipboard at all.** The clipboard is a single
 shape for the life of the process; not recording it keeps records smaller.

@@ -96,8 +96,8 @@ takes back (and so would a later edit like a flip); the history's length is
 break off what they are doing gets a neutral state to start again from. What
 is pending is dropped without an edit; a finished edit is left to `Undo`.
 
-The candidate keys are `;` mark, `x` cut, `d` delete, `y` paste, `u` undo,
-`C-u` redo, `g` cancel. How they are spelled in the legend is left to the
+The candidate keys are `;` for mark (a key not yet chosen; `;` is only one
+candidate), `x` cut, `d` delete, `y` paste, `u` undo, `C-u` redo, `g` cancel. How they are spelled in the legend is left to the
 binding RFC too. The candidate keys are only a suggestion: this RFC neither
 picks nor rejects any of them.
 
@@ -151,7 +151,7 @@ what is still pending.
 
 What it drops is everything pending: the mark, and the paste waiting for a
 key that the paste RFC adds. It does not undo anything that is already an
-edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete`, `Paste` or a `;` is
+edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete`, `Paste` or a `Mark` is
 in the history, and `Undo` is what takes it back; the cursor stays
 where it is; the history and the clipboard are left alone. Dropping the mark
 is not an edit and records nothing. With nothing pending the editor is
@@ -191,8 +191,8 @@ general cancel is the one way out of whatever is half done; the paste RFC
 adds a pending state by saying it is one, not by adding a key.
 
 **A mark is a rectangle, dragged between two corners.** A rectangle is
-enough for moving a block. A sprite is a pixel grid, so a scatter (`;` per
-cell) is what the usual edit is: a clumsy rectangle (two ears, two eyes) is
+enough for moving a block. A sprite is a pixel grid, so a scatter (a mark
+press per cell) is what the usual edit is: a clumsy rectangle (two ears, two eyes) is
 not what a rectangular drag chooses.
 Rectangular marks are left for later if they are wanted; a set of cells
 covers both.
