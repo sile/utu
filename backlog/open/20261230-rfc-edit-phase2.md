@@ -56,7 +56,8 @@ the cells of a face are not a rectangle.
 
 A mark is not an edit: it changes no cell, so undo does not step back through
 it. It is state of the session like the cursor, and is dropped when the
-session changes what is marked by cut/paste or by cancel.
+session changes what is marked by cut/paste or by cancel. What undo takes
+back is settled in [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 A **pending state** is something the user started and has not yet been
 finished: a mark is one, and a paste waiting for a key (the paste RFC) will
@@ -107,7 +108,9 @@ grid, so a record is small however large the sprite is.
 A new edit clears the redo stack. Undo moves the newest record to redo and
 puts the cells back; redo moves it back and puts the cells in again. A press
 that changes no cell (the cell already holds the pixel it writes) records
-nothing. How long the history is kept is left to the implementation.
+nothing. How long the history is kept is left to the implementation;
+[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md)
+settles it.
 
 Undo after a save: the file holds what was saved, the grid holds what was
 undone, and `*` comes back on the status line. `s` writes the undone state;
