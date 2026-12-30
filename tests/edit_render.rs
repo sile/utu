@@ -281,7 +281,7 @@ fn the_message_line_is_left_blank_with_nothing_to_say() {
     });
 }
 
-/// The legend's rows: the bindings the first cut has, the bottom border last.
+/// The legend's rows: the bindings the editor has, the bottom border last.
 /// Each row is the whole row as the user reads it, starting at column 0 of
 /// the legend (its left border `│`, or the bottom corner `└`).
 const LEGEND_ROWS: &[&str] = &[
@@ -289,7 +289,8 @@ const LEGEND_ROWS: &[&str] = &[
     "│n ↓",
     "│b ←",
     "│f →",
-    "│␣ toggle",
+    "│␣ ink",
+    "│⌫ blank",
     "│u undo",
     "│^u redo",
     "│s save",
