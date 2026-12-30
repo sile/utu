@@ -36,6 +36,8 @@ const LEGEND: &[&str] = &[
     "│b ←",
     "│f →",
     "│␣ toggle",
+    "│u undo",
+    "│^u redo",
     "│s save",
     "│^c quit",
     "└──── Esc ─────",
@@ -193,7 +195,7 @@ impl<'state> EditScreen<'state> {
     }
 
     /// Paints the message line, the bottom row: empty when there is nothing
-    /// to say. The save prompt and write failures are painted here later.
+    /// to say. A write failure and the message of undo or redo come here.
     fn paint_message_line(&self, frame: &mut tuinix::Frame) {
         let Some(message) = self.message else {
             return;

@@ -320,6 +320,26 @@ impl EditState {
         self.dirty
     }
 
+    /// How many edits can be undone: the records on the undo stack.
+    pub fn undo_len(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// How many undone edits can be redone: the records on the redo stack.
+    pub fn redo_len(&self) -> usize {
+        self.redo.len()
+    }
+
+    /// Where the session stands in its history, as `(undo_len,
+    /// redo_len)`.
+    ///
+    /// Undo moves one record from the undo stack to the redo stack and redo
+    /// moves it back, so the pair runs from `(0, 0)` at the start through
+    /// `(n, 0)` after `n` edits and down to `(0, n)` after undoing them all.
+    pub fn history(&self) -> (usize, usize) {
+        (self.undo_len(), self.redo_len())
+    }
+
     /// Where the cursor points, as a `utul::Position` over the sprite.
     pub fn cursor(&self) -> utul::Position {
         utul::Position {

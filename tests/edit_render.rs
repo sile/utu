@@ -290,6 +290,8 @@ const LEGEND_ROWS: &[&str] = &[
     "│b ←",
     "│f →",
     "│␣ toggle",
+    "│u undo",
+    "│^u redo",
     "│s save",
     "│^c quit",
     "└──── Esc ─────",
@@ -305,10 +307,10 @@ fn the_legend_is_drawn_in_the_top_right_corner() {
         let path = write("legend.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // A 22 by 40 screen: the canvas is 20 rows by 40 columns, and the
-        // legend 8 rows by 15 columns sits at its top-right corner, so its
+        // A 24 by 40 screen: the canvas is 22 rows by 40 columns, and the
+        // legend 10 rows by 15 columns sits at its top-right corner, so its
         // first row starts at column 40 - 15 = 25.
-        let size = tuinix::Size { rows: 22, cols: 40 };
+        let size = tuinix::Size { rows: 24, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
         let left = size.cols - LEGEND_WIDTH;
 
@@ -342,7 +344,7 @@ fn the_legend_is_hidden_when_it_is_toggled_off_and_shown_again() {
     in_scratch(|| {
         let path = write("legend_toggle.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-        let size = tuinix::Size { rows: 22, cols: 40 };
+        let size = tuinix::Size { rows: 24, cols: 40 };
         let has_legend = |state: &utu::EditState| {
             utu::EditScreen::new(state, size)
                 .frame()
@@ -364,8 +366,8 @@ fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
         let path = write("no_legend.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // The legend is 8 rows by 15 columns: a 7-row screen is too short.
-        let size = tuinix::Size { rows: 7, cols: 20 };
+        // The legend is 10 rows by 15 columns: a 9-row screen is too short.
+        let size = tuinix::Size { rows: 9, cols: 20 };
         let frame = utu::EditScreen::new(&state, size).frame();
         assert!(
             !frame
@@ -422,17 +424,17 @@ fn the_legend_leaves_the_status_line_and_message_line_alone() {
         let path = write("legend_lines.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // 12 rows hold the 8-row legend and the 2 lower bands: the legend
-        // paints rows 0..8, the status line is row 10, the message line row
-        // 11.
-        let size = tuinix::Size { rows: 12, cols: 40 };
+        // 14 rows hold the 10-row legend and the 2 lower bands: the legend
+        // paints rows 0..10, the status line is row 12, the message line row
+        // 13.
+        let size = tuinix::Size { rows: 14, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
-        let status: String = row_cells(&frame, 10).into_iter().map(|(_, c)| c).collect();
+        let status: String = row_cells(&frame, 12).into_iter().map(|(_, c)| c).collect();
         assert!(
             status.starts_with("[legend_lines.json:1:1] dot"),
             "{status:?}"
         );
-        assert!(row_cells(&frame, 11).iter().all(|(_, c)| *c == ' '));
+        assert!(row_cells(&frame, 13).iter().all(|(_, c)| *c == ' '));
     });
 }
 

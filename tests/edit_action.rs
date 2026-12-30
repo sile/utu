@@ -119,6 +119,18 @@ fn space_inks_backspace_blanks_s_saves_esc_toggles_the_legend_and_ctrl_c_quits()
 }
 
 #[test]
+fn u_undoes_and_ctrl_u_redoes() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('u'))),
+        Some(utu::EditAction::Undo)
+    );
+    assert_eq!(
+        utu::action_for_input(&ctrl('u')),
+        Some(utu::EditAction::Redo)
+    );
+}
+
+#[test]
 fn q_no_longer_quits() {
     assert_eq!(utu::action_for_input(&key(KeyCode::Char('q'))), None);
 }
@@ -179,6 +191,29 @@ fn applying_actions_moves_and_writes_the_state() {
         assert_eq!(
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
+        );
+    });
+}
+
+#[test]
+fn applying_undo_and_redo_walks_the_history() {
+    in_scratch(|| {
+        let path = write("undo.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, utu::EditAction::Blank);
+        assert_eq!(
+            state.cells().lines()[0].pixels()[0],
+            utul::SpritePixel::Blank
+        );
+
+        utu::apply_action(&mut state, utu::EditAction::Undo);
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+
+        utu::apply_action(&mut state, utu::EditAction::Redo);
+        assert_eq!(
+            state.cells().lines()[0].pixels()[0],
+            utul::SpritePixel::Blank
         );
     });
 }

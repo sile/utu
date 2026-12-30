@@ -335,6 +335,51 @@ fn undo_and_redo_with_nothing_to_do_do_nothing() {
 }
 
 #[test]
+fn the_history_counts_undoable_and_redoable_edits() {
+    in_scratch(|| {
+        let path = write("history.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        assert_eq!(state.undo_len(), 0);
+        assert_eq!(state.redo_len(), 0);
+        assert_eq!(state.history(), (0, 0));
+
+        state.blank();
+        state.move_right();
+        state.ink();
+        assert_eq!(state.undo_len(), 2);
+        assert_eq!(state.redo_len(), 0);
+        assert_eq!(state.history(), (2, 0));
+
+        state.undo();
+        assert_eq!(state.history(), (1, 1));
+
+        state.undo();
+        assert_eq!(state.history(), (0, 2));
+
+        state.redo();
+        assert_eq!(state.history(), (1, 1));
+    });
+}
+
+#[test]
+fn a_new_edit_clears_the_redo_stack_and_the_history_counts_show_it() {
+    in_scratch(|| {
+        let path = write("history_clear.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.blank();
+        state.undo();
+        assert_eq!(state.history(), (0, 1));
+
+        // The undone blank left the top-left cell `⬛`, so blanking it is a
+        // change: the new edit clears the redo stack.
+        state.blank();
+        assert_eq!(state.history(), (1, 0));
+    });
+}
+
+#[test]
 fn the_cursor_is_a_position_over_the_sprite() {
     in_scratch(|| {
         let path = write("cursor.json", TWO_BY_TWO);

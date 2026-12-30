@@ -145,6 +145,14 @@ impl App {
         match action {
             utu::EditAction::CtrlC => self.exit = true,
             utu::EditAction::Save => self.save(),
+            utu::EditAction::Undo => {
+                utu::apply_action(&mut self.state, action);
+                self.message = Some(history_message(&self.state, "undo"));
+            }
+            utu::EditAction::Redo => {
+                utu::apply_action(&mut self.state, action);
+                self.message = Some(history_message(&self.state, "redo"));
+            }
             action => {
                 // Any edit the state takes clears the message of a failed
                 // write or a missing mouse: the user has moved on.
@@ -207,5 +215,20 @@ impl App {
         self.driver.flush()?;
         self.prev_frame = Some(frame);
         Ok(())
+    }
+}
+
+/// The message undo or redo puts on the message line: what `done` did, how
+/// many edits can still be undone and how many undone edits can be redone.
+///
+/// The counts come after the word as `undo 2 (1 redo)`; a redo count of 0 is
+/// left out, so the line reads `undo 2` after undone edits were taken past
+/// or after the last undo.
+fn history_message(state: &utu::EditState, done: &str) -> String {
+    let (undo, redo) = state.history();
+    if redo == 0 {
+        format!("{done} {undo}")
+    } else {
+        format!("{done} {undo} ({redo} redo)")
     }
 }
