@@ -26,13 +26,15 @@ not give `Delete` another meaning.
 
 ## Steps
 
-- [ ] Drop `q` as a quitting key in `edit_action.rs`: `action_for_input` no
+- [x] Drop `q` as a quitting key in `edit_action.rs`: `action_for_input` no
       longer resolves `q` to `Quit`, and `Quit` is removed so that `Ctrl-C`
-      alone quits (`CtrlC` is what `app.rs` exits on). The legend row `│q quit`
-      goes and the legend notes `^C quit` in its bottom border (the spelling of
-      the border is settled in the step). Tests in `tests/edit_action.rs`
-      check that `q` gives `None` and `Ctrl-C` still quits, and
-      `tests/edit_render.rs` the legend.
+      alone quits (`CtrlC` is what `app.rs` exits on). The legend's `│q quit`
+      row becomes `│^c quit` in its place: the lowercase `c` the key carries,
+      not `^C`.
+      Tests in `tests/edit_action.rs` check that `q` gives `None` and
+      `Ctrl-C` still quits, and `tests/edit_render.rs` the legend. Settled
+      while implementing: the row reads `│^c quit`, the legend is still 8 rows
+      by 15 columns.
 - [ ] Split `EditState::toggle` into `ink` and `blank` in `edit_state.rs`, and
       `EditAction::Toggle` into `Ink` and `Blank` in `edit_action.rs`: `Space`
       resolves to `Ink` and `Backspace` to `Blank`. A press that finds the cell
