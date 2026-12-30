@@ -4,9 +4,9 @@
 
 Undo takes back every change the user makes: the cells an edit writes
 (`Ink`, `Blank`, `Cut`, `Delete`, `Paste`), and the rest of the editing
-state that the same press or another action changes — the mark, the
-clipboard, and the cells a flip (invert) writes. The history keeps the last
-1000 edits. This replaces what
+state that the same press or another action changes — the mark and the
+clipboard today, and whatever a later edit (a flip, say) changes. The
+history keeps the last 1000 edits. This replaces what
 [20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md)
 leaves as a one-line rule ("A mark is not an edit") and to the implementation
 (the length of the history), and says why that is the rule rather than a
@@ -65,16 +65,16 @@ they held before.
   record carries the mark before and after, and undo puts the cells and the
   mark back. The clipboard is already what it was, so the record leaves it
   alone.
-- A flip (invert) of the marked cells, or of the cell under the cursor, is a
-  cell change like `Ink`/`Blank` and is recorded the same way; undo puts the
-  flipped cells back.
+- Any later edit that changes cells (a flip, say) is a cell change like
+  `Ink`/`Blank` and is recorded the same way; this RFC settles no such edit,
+  it only says the history has room for its changes.
 - `Cancel` drops what is pending with no edit and nothing is recorded: the
   mark it drops is not an edit the user made, it is the cancel of one that
   was half done. A user who wants the mark back gets it by marking again;
   the cancel is what drops it.
 
 The recorded unit is the edit: one `Ink` or `Blank` on the cell under the
-cursor, one whole `Ink`/`Blank`/`Cut`/`Delete`/`Paste`/flip over all marked
+cursor, one whole `Ink`/`Blank`/`Cut`/`Delete`/`Paste` over all marked
 cells, one `;` on a cell, is one record. An edit that changes nothing — a
 press that finds the cell holding the pixel it writes, `Delete` with nothing
 marked — records nothing. A new edit clears the redo stack. Undo after a

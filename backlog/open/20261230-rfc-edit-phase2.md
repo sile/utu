@@ -87,9 +87,9 @@ Cancel               break off what is pending, return to a neutral state
 cell that already holds the pixel is left alone, and the press is not
 recorded in the undo history. With a mark `Ink` and `Blank` write every
 marked cell in one edit, and the mark stays (cut and delete drop it; cancel
-drops it without an edit). The mark, the clipboard and a flip of the cells
-are part of what undo takes back; the history's length is 1000 edits. Both
-are settled in
+drops it without an edit). The mark and the clipboard are part of what undo
+takes back (and so would a later edit like a flip); the history's length is
+1000 edits. Both are settled in
 [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 `Cancel` is the editor's general cancel, as Emacs's `C-g`: a user who wants to
@@ -150,8 +150,8 @@ what is still pending.
 
 What it drops is everything pending: the mark, and the paste waiting for a
 key that the paste RFC adds. It does not undo anything that is already an
-edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete`, `Paste`, a flip or a
-`;` is in the history, and `Undo` is what takes it back; the cursor stays
+edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete`, `Paste` or a `;` is
+in the history, and `Undo` is what takes it back; the cursor stays
 where it is; the history and the clipboard are left alone. Dropping the mark
 is not an edit and records nothing. With nothing pending the editor is
 already neutral and cancel does nothing.

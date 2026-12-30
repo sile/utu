@@ -106,16 +106,12 @@ not give `Delete` another meaning.
   a paste writes, putting the shape down at once at the cursor.
 - The history bound is settled in
   [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
-  1000 edits. Undo also takes back the mark, the clipboard and a flip (the
-  cells) as the same RFC says, so the step that adds the mark, the clipboard
-  and a flip records them in the same `Edit` as the cells.
+  1000 edits. Undo also takes back the mark and the clipboard as the same
+  RFC says, so the step that adds the mark and the clipboard records them in
+  the same `Edit` as the cells.
 - Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
   stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
   from the letters the editor now uses.
-- A flip (invert) of the marked cells or the cell under the cursor is part of
-  what undo takes back, but this phase 2 plan has no flip step: no edit in it
-  flips cells. A flip RFC and its steps add the action, which records in the
-  same `Edit` as `Ink`/`Blank`.
 - Cut the paste step first if the plan turns out too big: undo, cancel and
   mark are useful without cut and paste.
 
