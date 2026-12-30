@@ -104,17 +104,18 @@ picks nor rejects any of them.
 ### Undo and redo
 
 Undo is a history of the edits the user made, newest last. Each record is
-what the edit changed — the cells it wrote with what they held before and
-after, and the mark and clipboard when it changed them — not a copy of the
-grid, so a record is small however large the sprite is. A cursor move is not
-an edit and is not recorded; a mark press is.
+what the edit changed, not a copy of the grid, so a record is small however
+large the sprite is. A cursor move is not an edit and is not recorded. The
+mark is part of what undo takes back, and the details of what a record holds
+are settled with the mark in
+[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 A new edit clears the redo stack. Undo moves the newest record to redo and
 puts what it changed back; redo moves it back and puts it in again. A press
-that changes nothing records nothing. How long the history is kept and what
-it holds are settled in
+that changes nothing records nothing. How long the history is kept and that
+undo includes the mark are settled in
 [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md):
-1000 edits, and the mark and clipboard as well as the cells.
+1000 edits, and the mark as well as the cells.
 
 Undo after a save: the file holds what was saved, the grid holds what was
 undone, and `*` comes back on the status line. `s` writes the undone state;

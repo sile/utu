@@ -65,16 +65,15 @@ not give `Delete` another meaning.
       leaves the clipboard alone; `paste` writes the shape at the cursor (its
       top-left corner on the cursor, the cursor not moving), drops what does
       not fit and keeps the clipboard.
-      `Edit` carries the mark and the clipboard as well as the cells: `;`
-      records the mark change, `cut` records the cells, the mark and the
-      clipboard, `delete` the cells and the mark, `paste` the cells and the
-      mark, and `cancel` records nothing. Undo and redo put back all of what
-      the record holds (the cells, the mark and, for `cut`, the clipboard).
+      Undo includes the mark: what each edit's record holds and what undo puts
+      back (the cells, the mark, the clipboard) is settled here as the mark is
+      built, as the undo RFC leaves it to the mark's implementation; `cancel`
+      records nothing.
       Tests cover a scatter mark, marking the same cell twice unmarking it,
       cut/delete/cancel, paste at the cursor and at the bottom-right corner
       with the overflow dropped, paste keeping the clipboard for a second
-      paste, and undo/redo of `;`, `cut`, `delete` and `paste` putting the
-      cells, the mark and the clipboard back.
+      paste, and undo of a mark change and of cut/delete/paste putting the
+      mark back.
 - [ ] Add the new actions to `edit_action.rs`: `Mark`, `Undo`, `Redo`,
       `Cut`, `Delete`, `Paste`, `Cancel`, and `apply_action` applying them.
       The candidate keys of the RFC (`;` mark, `x` cut, `d` delete, `y` paste,
@@ -106,9 +105,9 @@ not give `Delete` another meaning.
   a paste writes, putting the shape down at once at the cursor.
 - The history bound is settled in
   [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
-  1000 edits. Undo also takes back the mark and the clipboard as the same
-  RFC says, so the step that adds the mark and the clipboard records them in
-  the same `Edit` as the cells.
+  1000 edits. Undo includes the mark as the same RFC says; the details of
+  what each edit records and returns are settled in the step that adds the
+  mark and the clipboard.
 - Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
   stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
   from the letters the editor now uses.
