@@ -62,7 +62,9 @@ beside the mark. What matters here is that the record has room for both,
 and that a record of cells alone is not enough.
 - An edit that changes nothing records nothing. A new edit clears the redo
 stack. Undo after a save moves the grid and brings the `*` back; redo
-marks the session dirty the same way.
+marks the session dirty the same way. The flag follows the cells: a
+record that changed only the mark leaves the flag as it was, since the
+file holds the cells and a mark change leaves the file as it was.
 - `Cancel` drops what is pending (the mark, and whatever pending state a
 later RFC adds) and records that change, so an `Undo` after a `Cancel` puts
 the mark back. An edit is left to `Undo`; cancelling a half-done mark is not
