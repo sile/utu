@@ -14,8 +14,8 @@ entered and left by a key of its own (for now `Tab`), with a mark required
 to enter it; the legend is the mode's own, and the status line shows the
 mode the editor is in. The move is the editor's ordinary move keys
 (one cell per press, the cursor staying put on a key and moving with a
-click, which moves the mark by the same step). There is no preview. What
-direction each shape edit takes is left to a later RFC.
+click, which moves the mark by the same step); `Flip` is `h` and `v`, and
+`Turn` is `r`, a quarter turn clockwise. There is no preview.
 
 ## Motivation
 
@@ -55,8 +55,8 @@ is no mode to be in without one.
 This RFC settles one mode and one kind of edit in it: the **shape edit**
 mode, where the user moves, flips or turns the marked cells. The key that
 enters the mode is `Tab` for now (the binding RFC settles whether to keep
-it); the legend is the mode's own (see below). The exact direction of each
-shape edit is left to a later RFC.
+it); the legend is the mode's own (see below). The shape edits are the
+ordinary move keys for `Move`, `h` and `v` for `Flip`, and `r` for `Turn`.
 
 ### Shape edits
 
@@ -70,11 +70,12 @@ or the same place facing another way:
   the cursor there and the mark by the same distance. The shape keeps its
   orientation. The mark moves with it: it becomes the cells the shape was
   written at.
-- `Flip` mirrors the shape about its bounding box's middle: left to right
-  or upside down. The cells stay where they are in the sprite, facing the
-  other way. The mark becomes the flipped shape.
-- `Turn` turns the shape by a quarter turn about the middle of its bounding
-  box. The mark becomes the turned shape.
+- `Flip` mirrors the shape about its bounding box's middle, left to right
+  on `h` or upside down on `v`. The cells stay where they are in the
+  sprite, facing the other way. The mark becomes the flipped shape.
+- `Turn` turns the shape by a quarter turn clockwise on `r` (90 degrees
+  each press) about the middle of its bounding box. The mark becomes the
+  turned shape.
 
 A shape edit that takes the shape outside the sprite drops the part that
 does not fit, as `Paste` does; the mark keeps only the cells that were
@@ -117,7 +118,8 @@ nothing, like `Cancel`'s work.
   the ordinary cursor move: a key moves the mark without the cursor, a
   click moves both.
 - `edit_action.rs`: the actions `ShapeEditEnter` (to enter and leave),
-  `Move`, `Flip`, `Turn`, resolved per mode as the search mode is; `apply_action`
+  `Move`, `Flip`, `Turn`, resolved per mode as the search mode is (`h` and
+  `v` for `Flip`, `r` for `Turn`, the move keys for `Move`); `apply_action`
   applies them and a `Cancel` leaves the mode.
 - `edit_render.rs`: the legend is per mode (the shape edit mode has its own
   legend rows, the bottom row naming the mode), and the status line shows
@@ -170,6 +172,8 @@ write at a new place, as one edit.
 - There is no preview of a shape edit on the screen.
 - The mark keeps the shape after a shape edit, so a second shape edit acts
   on the same shape.
+- `Flip` is `h` (left to right) and `v` (upside down); `Turn` is `r`, a
+  quarter turn clockwise, 90 degrees per press.
 - Entering the mode with no mark does nothing and says so on the message
   line, as `Paste` with no mark says so.
 
