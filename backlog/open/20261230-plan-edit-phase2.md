@@ -6,7 +6,8 @@ After the first cut (cursor, toggle, save), `utu edit` gains the editing
 basics the phase 2 RFC settles: `Space` writes ink and `Backspace` writes a
 blank cell (replacing the toggle), the cells can be marked with a scatter
 (the mark key is not yet decided; the RFC's candidate is used for now),
-`Cut`/`Delete`/`Paste` work on the mark and an in-memory clipboard,
+`Cut`/`Delete`/`Paste` work on the mark (there is no clipboard apart from
+it),
 undo/redo record every edit, and `Cancel` (as Emacs's `C-g`) drops whatever
 is pending and returns to a neutral state. The RFC is
 [20261230-rfc-edit-phase2.md](../open/20261230-rfc-edit-phase2.md); the details
@@ -70,25 +71,25 @@ not give `Delete` another meaning.
       `tests/edit_render.rs` checks the legend rows. Settled while
       implementing: the message reads `undo 2 (1 redo)`, and the legend is 11
       rows by 15 columns.
-- [ ] Add the mark and the clipboard to `edit_state.rs`: a mark is a set of
-      `(x, y)` cells, `mark()` toggles the cell under the cursor in it, and a
-      `Clip` is a set of offsets from its top-left corner with a pixel each.
-      Add `cut()`, `delete()`, `paste()`, `cancel()`, and `EditState::cancel`
-      drops what is pending (the mark for now, and the paste's pending state
-      once the paste RFC exists) in one place. `cut` lifts the marked cells
-      into the clipboard and blanks them in one edit; `delete` blanks them and
-      leaves the clipboard alone; `paste` writes the shape at the cursor (its
-      top-left corner on the cursor, the cursor not moving), drops what does
-      not fit and keeps the clipboard.
+- [ ] Add the mark to `edit_state.rs`: a mark is a set of `(x, y)` cells,
+      and `mark()` toggles the cell under the cursor in it. Add `cut()`,
+      `delete()`, `paste()`, `cancel()`, and `EditState::cancel` drops what
+      is pending (the mark for now, and the paste's pending state once the
+      paste RFC exists) in one place. `cut` blanks the marked cells and makes
+      the cells that were ink the mark, in one edit; `delete` blanks them and
+      clears the mark; `paste` writes the shape of the mark at the cursor
+      (its top-left corner on the cursor, the cursor not moving), makes the
+      cells it wrote the mark, and drops what does not fit. There is no
+      clipboard apart from the mark.
       Undo includes the mark: what each edit's record holds and what undo puts
-      back (the cells, the mark, the clipboard) is settled here as the mark is
-      built, as the undo RFC leaves it to the mark's implementation; `cancel`
-      records nothing.
+      back (the cells, the mark) is settled here as the mark is built, as the
+      undo RFC leaves it to the mark's implementation; `cancel` records
+      nothing.
       Tests cover a scatter mark, marking the same cell twice unmarking it,
       cut/delete/cancel, paste at the cursor and at the bottom-right corner
-      with the overflow dropped, paste keeping the clipboard for a second
-      paste, and undo of a mark change and of cut/delete/paste putting the
-      mark back.
+      with the overflow dropped, paste making the written cells the mark so a
+      second paste writes the same shape, and undo of a mark change and of
+      cut/delete/paste putting the mark back.
 - [ ] Add the remaining new actions to `edit_action.rs`: `Mark`, `Cut`,
       `Delete`, `Paste`, `Cancel`, and `apply_action` applying them (`Undo`
       and `Redo` are already bound).
@@ -125,7 +126,7 @@ not give `Delete` another meaning.
   [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
   1000 edits. Undo includes the mark as the same RFC says; the details of
   what each edit records and returns are settled in the step that adds the
-  mark and the clipboard.
+  mark.
 - Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
   stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
   from the letters the editor now uses.

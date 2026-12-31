@@ -34,7 +34,9 @@ mark: `Space` inks every marked cell and `Backspace` blanks every marked
 cell.
 
 The first cut's RFC listed undo, clipboard and marking as left out; this
-RFC adds them without changing the rest of the editor.
+RFC adds undo, cancel, mark and cut and paste, without changing the rest of
+the editor. There is no clipboard apart from the mark: a `utu` sprite is ink
+and blank only, so a shape is a set of cells and the mark is where it lives.
 
 ## Design
 
@@ -77,11 +79,11 @@ bindings:
 Ink                  write ink under the cursor, or in every marked cell
 Blank                write a blank under the cursor, or in every marked cell
 Mark                 a cell under the cursor: toggle it in the mark
-Undo                 put back what the last edit changed (cells, mark, clipboard)
+Undo                 put back what the last edit changed (cells, mark)
 Redo                 put the last undone edit back
-Cut                  lift the marked cells into the clipboard, leave them blank
-Delete               blank the marked cells, keep nothing
-Paste                write the clipboard's shape at the cursor, keep the clipboard
+Cut                  blank the marked cells, leaving the ink cells as the mark
+Delete               blank the marked cells and clear the mark
+Paste                write the mark's shape at the cursor, the written cells as the mark
 Cancel               break off what is pending, return to a neutral state
 ```
 
@@ -89,10 +91,10 @@ Cancel               break off what is pending, return to a neutral state
 `Backspace` writes a blank, so a drawing key says what pixel it writes. A
 cell that already holds the pixel is left alone, and the press is not
 recorded in the undo history. With a mark `Ink` and `Blank` write every
-marked cell in one edit, and the mark stays (cut and delete drop it; cancel
-drops it without an edit). The mark and the clipboard are part of what undo
-takes back (and so would a later edit like a flip); the history's length is
-1000 edits. Both are settled in
+marked cell in one edit, and the mark stays (delete clears it, and cancel
+clears it without an edit; cut and paste move it). The mark is part of what
+undo takes back (and so would a later edit like a flip); the history's
+length is 1000 edits. Both are settled in
 [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 `Cancel` is the editor's general cancel, as Emacs's `C-g`: a user who wants to
@@ -125,24 +127,23 @@ undoing past a save does not restore the file, it only moves the grid.
 
 ### Cut, delete and paste
 
-The clipboard is one shape in memory for the life of the process: a set of
-cells at offsets from the shape's top-left corner, each with a pixel, no
-persistence to disk.
+There is no clipboard apart from the mark: a `utu` sprite is ink and blank
+only, so a shape is a set of cells, and the mark, itself a set of cells, is
+where a cut shape lives. The mark's core is settled in
+[20261230-rfc-mark](20261230-rfc-mark.md).
 
-Cut lifts the marked cells into the clipboard and leaves them blank in one
-edit. Delete leaves the same blank cells and puts nothing in the clipboard.
-Paste writes the clipboard's shape at the cursor, keeping the clipboard, so
-one more paste can write it again; a part of the shape that does not fit in
-the sprite is dropped.
+Cut leaves the marked cells blank and makes the cells that were ink the new
+mark, in one edit. Delete leaves the same blank cells and clears the mark.
+Paste writes the shape of the mark at the cursor, the shape taken at offsets
+from the mark's top-left corner, and makes the cells it wrote the new mark,
+so it can be pasted once more; a part of the shape that does not fit in the
+sprite is dropped.
 
 Paste does not change the cursor: it stays where it was and the shape is put
 down with its top-left corner on it. How paste is driven (whether it puts
 the shape down at once or waits for a key, and whether the shape is previewed
 at the cursor) is left to a separate RFC before paste is implemented; this
 RFC only says what a paste writes.
-
-After a cut the clipboard holds the pixels that were lifted; a delete leaves
-what the clipboard held alone.
 
 ### Cancel
 
@@ -155,9 +156,9 @@ What it drops is everything pending: the mark, and the paste waiting for a
 key that the paste RFC adds. It does not undo anything that is already an
 edit: an edit made by `Ink`, `Blank`, `Cut`, `Delete`, `Paste` or a `Mark` is
 in the history, and `Undo` is what takes it back; the cursor stays
-where it is; the history and the clipboard are left alone. Dropping the mark
-is not an edit and records nothing. With nothing pending the editor is
-already neutral and cancel does nothing.
+where it is; the history is left alone. Dropping the mark is not an edit and
+records nothing. With nothing pending the editor is already neutral and
+cancel does nothing.
 
 Each RFC that adds a pending state says so, so that cancel knows to drop it.
 For example, the paste RFC's paste waiting for a key is a pending state, and
@@ -171,11 +172,11 @@ adds is dropped by the same action.
 
 The library is Sans I/O, so the new state goes in the library:
 
-- `edit_state.rs` gains the history (undo and redo stacks of `Edit`), the
-  mark (a set of `(x, y)` cells), and the clipboard (a `Clip` of offsets and
-  pixels). The editing methods (`ink`, `blank`, `mark`, `cut`, `delete`,
-  `paste`, `undo`, `redo`, `cancel`) stay there, and `toggle` is removed;
-  `EditState` is still a plain value with no terminal.
+- `edit_state.rs` gains the history (undo and redo stacks of `Edit`) and the
+  mark (a set of `(x, y)` cells). The editing methods (`ink`, `blank`,
+  `mark`, `cut`, `delete`, `paste`, `undo`, `redo`, `cancel`) stay there,
+  and `toggle` is removed; `EditState` is still a plain value with no
+  terminal.
 - `edit_action.rs` maps the new keys to the new `EditAction`s and
   `apply_action` to the state.
 - `edit_render.rs` paints the marked cells and the legend's new rows; a
@@ -199,10 +200,12 @@ not what a rectangular drag chooses.
 Rectangular marks are left for later if they are wanted; a set of cells
 covers both.
 
-**The clipboard is the terminal's clipboard (OSC 52), a text string.** A
-text string of `⬛`/`⬜` would leave `utu` dependent on the terminal's
+**A clipboard apart from the mark, or the terminal's clipboard (OSC 52).**
+The mark is a `utu` sprite's own place for a shape, and the reasons are in
+[20261230-rfc-mark](20261230-rfc-mark.md). A text string of `⬛`/`⬜` in the
+terminal's clipboard would leave `utu` dependent on the terminal's
 clipboard support and on the terminal's font, and a sprite shape is cells,
-not text. It stays in memory, and the first cut does not persist it.
+not text.
 
 **Undo keeps a copy of the whole grid per edit, or a snapshot of the file.**
 Copying the whole grid per keystroke is a copy of the file per press, and a

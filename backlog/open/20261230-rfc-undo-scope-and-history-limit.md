@@ -3,12 +3,11 @@
 ## Summary
 
 Undo is not limited to the cells: it takes back what an edit to the mark
-changes as well, along with the cells and the clipboard the same edit
-changed. A mark dropped or replaced by `Cut`, `Delete` or `Paste`, and the
+changes as well. A mark changed by `Cut`, `Delete` or `Paste`, and the
 cells an edit writes (`Ink`, `Blank`, `Cut`, `Delete`, `Paste`), are all
 part of what undo takes back. The details of how each edit touches the mark
-are settled when the mark is implemented. The history keeps the last 1000
-edits. This replaces what
+are settled with the mark in [20261230-rfc-mark](20261230-rfc-mark.md). The
+history keeps the last 1000 edits. This replaces what
 [20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md)
 leaves as a one-line rule ("A mark is not an edit") and to the implementation
 (the length of the history), and says why that is the rule rather than a
@@ -25,17 +24,16 @@ rather than a decision.
 Take the case the rule is written against: a user marks ten cells of a face
 with the mark key, cuts them, and then presses undo to take the cut back. If
 undo moves only the cells, the ten cells come back, but the mark does not
-(the cut dropped it) and neither does the clipboard (it still holds what was
-cut, or whatever it held before). The user who wanted the cut undone has to
-mark the ten cells again to do anything else with them, and the clipboard
-no longer says what the cut lifted. If instead the user marked the ten
-cells and then pressed undo to unmark them, nothing happens at all, because
-a mark is not a cell change to step back through.
+(the cut turned it into the cells it lifted, and undo leaves it there). The
+user who wanted the cut undone has to mark the ten cells again to do
+anything else with them. If instead the user marked the ten cells and then
+pressed undo to unmark them, nothing happens at all, because a mark is not a
+cell change to step back through.
 
-The mark and the clipboard are state the user built out of many presses,
-and the next `Cut`, `Delete` or `Paste` is about them. They are not painted
-into the grid, so "changed a cell" picks them out as side effects rather
-than as things undo is for, but the user thinks of them as what was done.
+The mark is state the user built out of many presses, and the next `Cut`,
+`Delete` or `Paste` is about it. It is not painted into the grid, so
+"changed a cell" picks it out as a side effect rather than as a thing undo
+is for, but the user thinks of it as what was done.
 What undo is about is not obvious from the grid alone, so the rule has to be
 decided as a rule about the user's actions, not inferred from what a cell
 holds.
@@ -50,18 +48,17 @@ argued with; a number written down can be changed later, on purpose.
 
 The rule is about the object of undo, not its form: undo is not limited to
 the cells, and it includes the mark. A change to the mark — a mark press on a
-cell, or a mark dropped or replaced by `Cut`, `Delete` or `Paste` — is part
-of what undo takes back, along with the cells and the clipboard that the
-same edit changed. Undo puts the mark back as it was before the edit; how
+cell, or a mark changed by `Cut`, `Delete` or `Paste` — is part of what undo
+takes back, along with the cells that the same edit changed. Undo puts the
+mark back as it was before the edit; how
 exactly each edit touches the mark, whether one mark press is one step or
 merged with its neighbours, and so what each record carries, is settled
 in [20261230-rfc-mark](20261230-rfc-mark.md), not here.
 
 - What the record holds (the changed cells with before and after pixels,
-the mark before and after, the clipboard before and after when the edit
-replaced it) is the form, and is left to the implementation beside the
-mark. What matters here is that the record has room for all of them, and
-that a record of cells alone is not enough.
+the mark before and after) is the form, and is left to the implementation
+beside the mark. What matters here is that the record has room for both,
+and that a record of cells alone is not enough.
 - An edit that changes nothing records nothing. A new edit clears the redo
 stack. Undo after a save moves the grid and brings the `*` back; redo
 marks the session dirty the same way.
@@ -78,12 +75,12 @@ past the number of edits that were undone.
 
 ## Alternatives
 
-**Undo takes back cells only, not the mark or the clipboard.** The earlier
-form of this rule: undo moves the cells and nothing else. That makes every
-edit one kind of change, but it is the rule this RFC replaces: the user
-who cuts ten marked cells and undoes has the cells back and no mark, and
-the clipboard still holds the cut, so the undo is half done. It also leaves
-no undo for marking at all.
+**Undo takes back cells only, not the mark.** The earlier form of this
+rule: undo moves the cells and nothing else. That makes every edit one kind
+of change, but it is the rule this RFC replaces: the user who cuts ten
+marked cells and undoes has the cells back with the mark left where the cut
+put it, so the undo is half done. It also leaves no undo for marking at
+all.
 
 **A mark is not a history step; undo skips marking.** The earlier form of
 this rule: a mark changes no cell, so undo walks past it and only `Cancel`
@@ -92,12 +89,6 @@ the wrong cell with no undo for it, and makes undo of a cut put the cells
 back but not the mark that was cut. A mark is part of what undo takes back;
 whether one mark press is one step or merged with the presses beside it is
 settled in [20261230-rfc-mark](20261230-rfc-mark.md).
-
-**Undo does not reach the clipboard at all.** The clipboard is a single
-shape for the life of the process; not recording it keeps records smaller.
-But then undoing a cut leaves the clipboard holding what was cut, while the
-cut is undone, and a second paste writes the cut again. The clipboard is
-what the user got out of the cut, so the cut's undo takes it back too.
 
 **No bound on the history.** A bound is a guess about how long a session
 runs, and an unbounded stack is simple, but it grows with every edit for the
