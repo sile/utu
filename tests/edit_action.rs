@@ -172,13 +172,13 @@ fn applying_actions_moves_and_writes_the_state() {
 
         utu::apply_action(&mut state, utu::EditAction::MoveRight);
         utu::apply_action(&mut state, utu::EditAction::MoveDown);
-        assert_eq!((state.x(), state.y()), (1, 1));
+        assert_eq!(state.cursor(), utul::Position { x: 1, y: 1 });
 
         utu::apply_action(
             &mut state,
             utu::EditAction::CursorTo(utul::Position { x: 0, y: 9 }),
         );
-        assert_eq!((state.x(), state.y()), (0, 1));
+        assert_eq!(state.cursor(), utul::Position { x: 0, y: 1 });
 
         utu::apply_action(&mut state, utu::EditAction::Ink);
         assert!(state.is_dirty());
@@ -227,7 +227,7 @@ fn applying_a_save_or_ctrl_c_leaves_the_state_alone() {
         utu::apply_action(&mut state, utu::EditAction::Save);
         utu::apply_action(&mut state, utu::EditAction::CtrlC);
 
-        assert_eq!((state.x(), state.y()), (0, 0));
+        assert_eq!(state.cursor(), utul::Position::ORIGIN);
         assert!(!state.is_dirty());
     });
 }

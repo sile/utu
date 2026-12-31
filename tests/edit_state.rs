@@ -49,8 +49,7 @@ fn the_first_sprite_is_picked_when_no_name_is_given() {
 
         assert_eq!(state.sprite().local_name(), "dot");
         assert_eq!(state.size(), utul::Size::new(2, 2));
-        assert_eq!(state.x(), 0);
-        assert_eq!(state.y(), 0);
+        assert_eq!(state.cursor(), utul::Position::ORIGIN);
         assert!(!state.is_dirty());
     });
 }
@@ -119,18 +118,22 @@ fn moving_stops_at_each_edge() {
 
         state.move_left();
         state.move_up();
-        assert_eq!((state.x(), state.y()), (0, 0));
+        assert_eq!(state.cursor(), position(0, 0));
 
         state.move_right();
         state.move_right();
         state.move_down();
         state.move_down();
-        assert_eq!((state.x(), state.y()), (1, 1));
+        assert_eq!(state.cursor(), position(1, 1));
 
         state.move_left();
         state.move_up();
-        assert_eq!((state.x(), state.y()), (0, 0));
+        assert_eq!(state.cursor(), position(0, 0));
     });
+}
+
+fn position(x: i32, y: i32) -> utul::Position {
+    utul::Position { x, y }
 }
 
 #[test]
@@ -139,11 +142,11 @@ fn move_to_clamps_to_the_sprite() {
         let path = write("clamp.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        state.move_to(99, 99);
-        assert_eq!((state.x(), state.y()), (1, 1));
+        state.move_to(position(99, 99));
+        assert_eq!(state.cursor(), position(1, 1));
 
-        state.move_to(0, 1);
-        assert_eq!((state.x(), state.y()), (0, 1));
+        state.move_to(position(0, 1));
+        assert_eq!(state.cursor(), position(0, 1));
     });
 }
 
@@ -158,11 +161,11 @@ fn a_zero_by_zero_sprite_does_not_move_or_write() {
 
         state.move_right();
         state.move_down();
-        state.move_to(3, 3);
+        state.move_to(position(3, 3));
         state.ink();
         state.blank();
 
-        assert_eq!((state.x(), state.y()), (0, 0));
+        assert_eq!(state.cursor(), position(0, 0));
         assert!(!state.is_dirty());
     });
 }
@@ -465,11 +468,11 @@ fn a_mark_is_a_scatter_and_marking_the_same_cell_twice_unmarks_it() {
         state.mark();
         state.move_right();
         state.mark();
-        assert_eq!(state.marked(), vec![(0, 0), (1, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0), position(1, 0)]);
         assert!(!state.is_dirty(), "a mark changes no cell");
 
         state.mark();
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
     });
 }
 
@@ -482,7 +485,7 @@ fn inking_over_a_mark_fills_every_marked_cell_and_clears_the_mark() {
         // Mark the top-right cell and the bottom-left cell, then ink.
         state.move_right();
         state.mark();
-        state.move_to(0, 1);
+        state.move_to(position(0, 1));
         state.mark();
         state.ink();
 
@@ -505,7 +508,7 @@ fn blanking_over_a_mark_fills_every_marked_cell_and_clears_the_mark() {
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         state.mark();
-        state.move_to(1, 1);
+        state.move_to(position(1, 1));
         state.mark();
         state.blank();
 
@@ -537,7 +540,7 @@ fn inking_a_mark_of_cells_that_all_hold_ink_still_records_the_cleared_mark() {
         assert_eq!(state.undo_len(), 2);
 
         state.undo();
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
     });
 }
 
@@ -553,7 +556,7 @@ fn cut_blanks_the_marked_cells_and_lifts_the_ink_cells_into_the_mark() {
         state.mark();
         state.cut();
 
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
         assert_eq!(
             state.cells().lines()[0].pixels(),
             [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
@@ -581,7 +584,7 @@ fn cutting_a_blank_mark_empties_it_and_is_recorded_though_no_cell_changes() {
         assert_eq!(state.undo_len(), 2);
 
         state.undo();
-        assert_eq!(state.marked(), vec![(1, 0)]);
+        assert_eq!(state.marked(), vec![position(1, 0)]);
     });
 }
 
@@ -596,7 +599,7 @@ fn copy_lifts_the_ink_cells_into_the_mark_without_blanking_them() {
         state.mark();
         state.copy();
 
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
         assert_eq!(
             state.cells().lines()[0].pixels(),
             [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
@@ -614,7 +617,7 @@ fn copy_that_lifts_the_cells_the_mark_already_holds_changes_nothing() {
         let records = state.undo_len();
         state.copy();
 
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
         assert_eq!(state.undo_len(), records);
     });
 }
@@ -629,15 +632,15 @@ fn paste_writes_the_shape_at_the_cursor_and_makes_the_written_cells_the_mark() {
         // top-left corner of the shape lands on the cursor.
         state.mark();
         state.copy();
-        state.move_to(1, 1);
+        state.move_to(position(1, 1));
         state.paste();
 
         assert_eq!(
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Blank, utul::SpritePixel::Ink]
         );
-        assert_eq!(state.marked(), vec![(1, 1)]);
-        assert_eq!((state.x(), state.y()), (1, 1), "the cursor does not move");
+        assert_eq!(state.marked(), vec![position(1, 1)]);
+        assert_eq!(state.cursor(), position(1, 1), "the cursor does not move");
     });
 }
 
@@ -654,14 +657,14 @@ fn paste_at_the_bottom_right_drops_what_does_not_fit() {
         state.move_right();
         state.mark();
         state.copy();
-        state.move_to(0, 1);
+        state.move_to(position(0, 1));
         state.paste();
 
         assert_eq!(
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
         );
-        assert_eq!(state.marked(), vec![(0, 1)]);
+        assert_eq!(state.marked(), vec![position(0, 1)]);
     });
 }
 
@@ -678,14 +681,14 @@ fn a_second_paste_writes_the_same_shape_from_the_mark_it_wrote() {
         state.mark();
         state.move_right();
         state.mark();
-        state.move_to(0, 1);
+        state.move_to(position(0, 1));
         state.paste();
-        assert_eq!(state.marked(), vec![(0, 1), (1, 1)]);
+        assert_eq!(state.marked(), vec![position(0, 1), position(1, 1)]);
         let records = state.undo_len();
 
         state.paste();
 
-        assert_eq!(state.marked(), vec![(0, 1), (1, 1)]);
+        assert_eq!(state.marked(), vec![position(0, 1), position(1, 1)]);
         assert_eq!(
             state.undo_len(),
             records,
@@ -721,16 +724,16 @@ fn a_paste_over_ink_cells_changes_only_the_mark_and_leaves_the_state_clean() {
         state.ink();
         state.move_right();
         state.ink();
-        state.move_to(0, 0);
+        state.move_to(position(0, 0));
         state.mark();
         state.move_right();
         state.mark();
-        assert_eq!(state.marked(), vec![(0, 0), (1, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0), position(1, 0)]);
         state.mark_saved();
 
         state.paste();
 
-        assert_eq!(state.marked(), vec![(1, 0)]);
+        assert_eq!(state.marked(), vec![position(1, 0)]);
         assert_eq!(
             state.cells().lines()[0].pixels(),
             [utul::SpritePixel::Ink, utul::SpritePixel::Ink]
@@ -778,7 +781,7 @@ fn undo_of_a_mark_change_puts_the_mark_back() {
         assert!(state.marked().is_empty());
 
         state.redo();
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
     });
 }
 
@@ -792,14 +795,14 @@ fn undo_of_cut_puts_the_cells_and_the_mark_back_together() {
         state.move_right();
         state.mark();
         state.cut();
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
         assert_eq!(
             state.cells().lines()[0].pixels()[0],
             utul::SpritePixel::Blank
         );
 
         state.undo();
-        assert_eq!(state.marked(), vec![(0, 0), (1, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0), position(1, 0)]);
         assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
     });
 }
@@ -812,12 +815,12 @@ fn undo_of_paste_puts_the_mark_and_the_cells_back() {
 
         state.mark();
         state.copy();
-        state.move_to(1, 1);
+        state.move_to(position(1, 1));
         state.paste();
 
         state.undo();
 
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
         assert_eq!(
             state.cells().lines()[1].pixels()[1],
             utul::SpritePixel::Blank
@@ -836,7 +839,7 @@ fn undo_of_cancel_puts_the_mark_back() {
         assert!(state.marked().is_empty());
 
         state.undo();
-        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.marked(), vec![position(0, 0)]);
     });
 }
 

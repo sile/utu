@@ -13,21 +13,20 @@ use crate::load::{LoadError, load};
 /// bottom of the undo stack as new edits arrive.
 const HISTORY_LIMIT: usize = 1000;
 
-/// A marked cell of the sprite: its `x` and `y`.
+/// A marked cell of the sprite: its position in the sprite's cells.
 ///
 /// A mark is a set of these cells in no particular order, and the set is
 /// ordered so that the history can compare two marks and a test can read
-/// one back as a list.
-type Mark = BTreeSet<(u32, u32)>;
+/// one back as a list. The set orders the cells the way `utul::Position`
+/// does: row-major, the order the sprite's `pixels` are written in.
+type Mark = BTreeSet<utul::Position>;
 
 /// One cell an edit changed: where it is in the sprite, and the pixel it
 /// held before and after the edit.
 #[derive(Clone, Copy, Debug)]
 struct CellChange {
-    /// The cell's x: how many cells right of the left edge.
-    x: u32,
-    /// The cell's y: how many cells down from the top edge.
-    y: u32,
+    /// The cell's position in the sprite.
+    position: utul::Position,
     /// The pixel the cell held before the edit.
     before: utul::SpritePixel,
     /// The pixel the cell held after the edit.
@@ -103,7 +102,7 @@ impl UndoStep {
         match self {
             Self::Cells(changes) => {
                 for change in changes {
-                    set_pixel(state.cells, change.x, change.y, change.before);
+                    set_pixel(state.cells, change.position, change.before);
                 }
             }
             Self::Mark { before, .. } => *state.mark = before.clone(),
@@ -115,7 +114,7 @@ impl UndoStep {
         match self {
             Self::Cells(changes) => {
                 for change in changes {
-                    set_pixel(state.cells, change.x, change.y, change.after);
+                    set_pixel(state.cells, change.position, change.after);
                 }
             }
             Self::Mark { after, .. } => *state.mark = after.clone(),
@@ -123,15 +122,18 @@ impl UndoStep {
     }
 }
 
-/// Writes `pixel` to the cell at `x`, `y` of `cells`, leaving the rest of
+/// Writes `pixel` to the cell at `position` of `cells`, leaving the rest of
 /// the grid alone. Does nothing when the cell is outside the sprite, which
 /// a recorded change never is.
-fn set_pixel(cells: &mut utul::SpritePixels, x: u32, y: u32, pixel: utul::SpritePixel) {
-    let Some(line) = cells.lines().get(y as usize) else {
+fn set_pixel(cells: &mut utul::SpritePixels, position: utul::Position, pixel: utul::SpritePixel) {
+    let (Ok(x), Ok(y)) = (usize::try_from(position.x), usize::try_from(position.y)) else {
+        return;
+    };
+    let Some(line) = cells.lines().get(y) else {
         return;
     };
     let mut pixels = line.pixels().to_vec();
-    let Some(cell) = pixels.get_mut(x as usize) else {
+    let Some(cell) = pixels.get_mut(x) else {
         return;
     };
     *cell = pixel;
@@ -140,7 +142,7 @@ fn set_pixel(cells: &mut utul::SpritePixels, x: u32, y: u32, pixel: utul::Sprite
         .iter()
         .enumerate()
         .map(|(at, line)| {
-            if at == y as usize {
+            if at == y {
                 utul::SpriteLine::new(pixels.clone())
             } else {
                 line.clone()
@@ -215,10 +217,8 @@ pub struct EditState {
     sprite: utul::ItemName,
     /// The cells being edited; a copy of the sprite's pixels.
     cells: utul::SpritePixels,
-    /// The cursor's x in the sprite: how many cells right of the left edge.
-    x: u32,
-    /// The cursor's y in the sprite: how many cells down from the top edge.
-    y: u32,
+    /// The cursor's position in the sprite: the cell the cursor points at.
+    cursor: utul::Position,
     /// Whether the cells differ from the ones last saved.
     dirty: bool,
     /// Whether the legend is shown: `Esc` toggles it.
@@ -278,8 +278,7 @@ impl EditState {
             library,
             sprite: name,
             cells: pixels,
-            x: 0,
-            y: 0,
+            cursor: utul::Position::ORIGIN,
             dirty: false,
             legend_visible: true,
             mark: Mark::new(),
@@ -336,14 +335,9 @@ impl EditState {
         self.cells.size()
     }
 
-    /// The cursor's x.
-    pub fn x(&self) -> u32 {
-        self.x
-    }
-
-    /// The cursor's y.
-    pub fn y(&self) -> u32 {
-        self.y
+    /// Where the cursor points, as a `utul::Position` over the sprite.
+    pub fn cursor(&self) -> utul::Position {
+        self.cursor
     }
 
     /// Whether the cells differ from the ones last saved.
@@ -371,17 +365,9 @@ impl EditState {
         (self.undo_len(), self.redo_len())
     }
 
-    /// The marked cells, as a list of `(x, y)` cells.
-    pub fn marked(&self) -> Vec<(u32, u32)> {
+    /// The marked cells, as a row-major list of positions.
+    pub fn marked(&self) -> Vec<utul::Position> {
         self.mark.iter().copied().collect()
-    }
-
-    /// Where the cursor points, as a `utul::Position` over the sprite.
-    pub fn cursor(&self) -> utul::Position {
-        utul::Position {
-            x: self.x as i32,
-            y: self.y as i32,
-        }
     }
 
     /// Marks the session as saved: the cells are now what the file holds.
@@ -402,44 +388,54 @@ impl EditState {
     /// Moves the cursor left by one cell, stopping at the left edge. Does
     /// nothing when the sprite has no cell.
     pub fn move_left(&mut self) {
-        if self.x > 0 {
-            self.x -= 1;
+        if self.cursor.x > 0 {
+            self.cursor.x -= 1;
         }
     }
 
     /// Moves the cursor right by one cell, stopping at the right edge. Does
     /// nothing when the sprite has no cell.
     pub fn move_right(&mut self) {
-        if self.x + 1 < self.size().width() {
-            self.x += 1;
+        if let Some(width) = self.size().width().checked_sub(1)
+            && self.cursor.x < width as i32
+        {
+            self.cursor.x += 1;
         }
     }
 
     /// Moves the cursor up by one cell, stopping at the top edge. Does
     /// nothing when the sprite has no cell.
     pub fn move_up(&mut self) {
-        if self.y > 0 {
-            self.y -= 1;
+        if self.cursor.y > 0 {
+            self.cursor.y -= 1;
         }
     }
 
     /// Moves the cursor down by one cell, stopping at the bottom edge. Does
     /// nothing when the sprite has no cell.
     pub fn move_down(&mut self) {
-        if self.y + 1 < self.size().height() {
-            self.y += 1;
+        if let Some(height) = self.size().height().checked_sub(1)
+            && self.cursor.y < height as i32
+        {
+            self.cursor.y += 1;
         }
     }
 
-    /// Moves the cursor to the cell at `x`, `y`, or as near to it as the
-    /// sprite allows. Does nothing when the sprite has no cell.
-    pub fn move_to(&mut self, x: u32, y: u32) {
+    /// Moves the cursor to `position`, or as near to it as the sprite
+    /// allows. Does nothing when the sprite has no cell.
+    pub fn move_to(&mut self, position: utul::Position) {
         let size = self.size();
-        if size.width() == 0 || size.height() == 0 {
+        let (Some(width), Some(height)) =
+            (size.width().checked_sub(1), size.height().checked_sub(1))
+        else {
             return;
-        }
-        self.x = x.min(size.width() - 1);
-        self.y = y.min(size.height() - 1);
+        };
+        let x = i32::try_from(width).unwrap_or(i32::MAX);
+        let y = i32::try_from(height).unwrap_or(i32::MAX);
+        self.cursor = utul::Position {
+            x: position.x.clamp(0, x),
+            y: position.y.clamp(0, y),
+        };
     }
 
     /// Adds the cell under the cursor to the mark when it is not marked,
@@ -448,13 +444,12 @@ impl EditState {
     /// the file holds the cells and the mark changed no cell. A press on a
     /// sprite with no cell does nothing and records nothing.
     pub fn mark(&mut self) {
-        let size = self.size();
-        if self.x >= size.width() || self.y >= size.height() {
+        if !self.cursor_is_in_sprite() {
             return;
         }
         let before = self.mark.clone();
-        if !self.mark.remove(&(self.x, self.y)) {
-            self.mark.insert((self.x, self.y));
+        if !self.mark.remove(&self.cursor) {
+            self.mark.insert(self.cursor);
         }
         self.record(Edit {
             steps: vec![UndoStep::Mark {
@@ -492,21 +487,20 @@ impl EditState {
         let before = self.mark.clone();
         let mut changes = Vec::new();
         let mut lifted = Mark::new();
-        for &(x, y) in &self.mark {
-            if let Some(before_pixel) = self.pixel_at(x, y)
+        for &position in &self.mark {
+            if let Some(before_pixel) = self.pixel_at(position)
                 && before_pixel == utul::SpritePixel::Ink
             {
                 changes.push(CellChange {
-                    x,
-                    y,
+                    position,
                     before: before_pixel,
                     after: utul::SpritePixel::Blank,
                 });
-                lifted.insert((x, y));
+                lifted.insert(position);
             }
         }
         for change in &changes {
-            set_pixel(&mut self.cells, change.x, change.y, change.after);
+            set_pixel(&mut self.cells, change.position, change.after);
         }
         let changed_cells = !changes.is_empty();
         self.mark = lifted.clone();
@@ -539,7 +533,7 @@ impl EditState {
             .mark
             .iter()
             .copied()
-            .filter(|&(x, y)| self.pixel_at(x, y) == Some(utul::SpritePixel::Ink))
+            .filter(|&position| self.pixel_at(position) == Some(utul::SpritePixel::Ink))
             .collect();
         if lifted == before {
             return;
@@ -565,34 +559,34 @@ impl EditState {
         if self.mark.is_empty() {
             return;
         }
-        let Some((min_x, min_y)) = self.mark.iter().copied().min() else {
+        let Some(top_left) = self.mark.iter().copied().min() else {
             return;
         };
-        let size = self.size();
         let mut changes = Vec::new();
         let mut written = Mark::new();
-        for &(x, y) in &self.mark {
-            let nx = self.x + (x - min_x);
-            let ny = self.y + (y - min_y);
-            if nx >= size.width() || ny >= size.height() {
+        for &position in &self.mark {
+            let position = utul::Position {
+                x: self.cursor.x + (position.x - top_left.x),
+                y: self.cursor.y + (position.y - top_left.y),
+            };
+            if !self.position_is_in_sprite(position) {
                 continue;
             }
             let before = self
-                .pixel_at(nx, ny)
+                .pixel_at(position)
                 .expect("a cell inside the sprite has a pixel");
             if before != utul::SpritePixel::Ink {
                 changes.push(CellChange {
-                    x: nx,
-                    y: ny,
+                    position,
                     before,
                     after: utul::SpritePixel::Ink,
                 });
             }
-            written.insert((nx, ny));
+            written.insert(position);
         }
         let before_mark = self.mark.clone();
         for change in &changes {
-            set_pixel(&mut self.cells, change.x, change.y, change.after);
+            set_pixel(&mut self.cells, change.position, change.after);
         }
         self.mark = written.clone();
         let changed_cells = !changes.is_empty();
@@ -670,15 +664,29 @@ impl EditState {
         self.undo.push_back(edit);
     }
 
-    /// The pixel the cell at `x`, `y` holds, or `None` when the cell is
+    /// Whether the cursor points at a cell inside the sprite.
+    fn cursor_is_in_sprite(&self) -> bool {
+        self.position_is_in_sprite(self.cursor)
+    }
+
+    /// Whether `position` is a cell inside the sprite.
+    fn position_is_in_sprite(&self, position: utul::Position) -> bool {
+        let size = self.size();
+        let Some(width) = i32::try_from(size.width()).ok() else {
+            return false;
+        };
+        let Some(height) = i32::try_from(size.height()).ok() else {
+            return false;
+        };
+        (0..width).contains(&position.x) && (0..height).contains(&position.y)
+    }
+
+    /// The pixel the cell at `position` holds, or `None` when the cell is
     /// outside the sprite.
-    fn pixel_at(&self, x: u32, y: u32) -> Option<utul::SpritePixel> {
-        self.cells
-            .lines()
-            .get(y as usize)?
-            .pixels()
-            .get(x as usize)
-            .copied()
+    fn pixel_at(&self, position: utul::Position) -> Option<utul::SpritePixel> {
+        let x = usize::try_from(position.x).ok()?;
+        let y = usize::try_from(position.y).ok()?;
+        self.cells.lines().get(y)?.pixels().get(x).copied()
     }
 
     /// Fills every marked cell with `pixel` and ends the mark, as one edit;
@@ -692,26 +700,25 @@ impl EditState {
     /// changed.
     fn write_marked(&mut self, pixel: utul::SpritePixel) {
         let before_mark = self.mark.clone();
-        let targets: Vec<(u32, u32)> = if self.mark.is_empty() {
-            vec![(self.x, self.y)]
+        let targets: Vec<utul::Position> = if self.mark.is_empty() {
+            vec![self.cursor]
         } else {
             self.mark.iter().copied().collect()
         };
         let mut changes = Vec::new();
-        for (x, y) in targets {
-            if let Some(before) = self.pixel_at(x, y)
+        for position in targets {
+            if let Some(before) = self.pixel_at(position)
                 && before != pixel
             {
                 changes.push(CellChange {
-                    x,
-                    y,
+                    position,
                     before,
                     after: pixel,
                 });
             }
         }
         for change in &changes {
-            set_pixel(&mut self.cells, change.x, change.y, change.after);
+            set_pixel(&mut self.cells, change.position, change.after);
         }
         let changed_cells = !changes.is_empty();
         self.mark.clear();

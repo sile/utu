@@ -203,14 +203,14 @@ fn the_cursor_position_is_none_when_the_cell_is_clipped_away() {
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
         let size = tuinix::Size { rows: 3, cols: 4 };
 
-        state.move_to(1, 0);
+        state.move_to(utul::Position { x: 1, y: 0 });
         assert_eq!(
             utu::EditScreen::new(&state, size).cursor(),
             Some(tuinix::Position { row: 0, col: 2 })
         );
 
         // The third cell starts at column 4, past the 4-column screen.
-        state.move_to(2, 0);
+        state.move_to(utul::Position { x: 2, y: 0 });
         assert_eq!(utu::EditScreen::new(&state, size).cursor(), None);
     });
 }

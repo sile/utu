@@ -177,8 +177,9 @@ impl<'state> EditScreen<'state> {
         let row = frame.size().rows - BANDS_ROWS;
         let path = self.state.sprite().path().as_str();
         let name = self.state.sprite().local_name();
-        let x = self.state.x() + 1;
-        let y = self.state.y() + 1;
+        let cursor = self.state.cursor();
+        let x = cursor.x + 1;
+        let y = cursor.y + 1;
         let dirty = if self.state.is_dirty() { "*" } else { "" };
         let text = format!("[{path}:{y}:{x}] {name}{dirty}");
         let width = frame.size().cols;
@@ -224,8 +225,9 @@ impl<'state> EditScreen<'state> {
         }
         let canvas = self.canvas_size();
         let origin = sprite_origin(size, canvas);
-        let row = origin.row + self.state.y() as usize;
-        let col = origin.col + self.state.x() as usize * CELL_WIDTH;
+        let cursor = self.state.cursor();
+        let row = origin.row + cursor.y as usize;
+        let col = origin.col + cursor.x as usize * CELL_WIDTH;
         let position = tuinix::Position { row, col };
         let fits = position.row < canvas.rows && position.col + CELL_WIDTH <= canvas.cols;
         fits.then_some(position)

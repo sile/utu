@@ -90,12 +90,7 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
         EditAction::MoveRight => state.move_right(),
         EditAction::MoveUp => state.move_up(),
         EditAction::MoveDown => state.move_down(),
-        EditAction::CursorTo(position) => {
-            let (Ok(x), Ok(y)) = (u32::try_from(position.x), u32::try_from(position.y)) else {
-                return;
-            };
-            state.move_to(x, y);
-        }
+        EditAction::CursorTo(position) => state.move_to(position),
         EditAction::Ink => state.ink(),
         EditAction::Blank => state.blank(),
         EditAction::Undo => state.undo(),
