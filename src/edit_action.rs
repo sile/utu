@@ -25,6 +25,16 @@ pub enum EditAction {
     Ink,
     /// Write `⬜` to the cell under the cursor.
     Blank,
+    /// Toggle the cell under the cursor in the mark.
+    Mark,
+    /// Blank every marked cell and leave the ink cells as the mark.
+    Cut,
+    /// Lift the ink cells into the mark without changing any cell.
+    Copy,
+    /// Write the mark's shape at the cursor, the written cells as the mark.
+    Paste,
+    /// Break off what is pending and return to a neutral state.
+    Cancel,
     /// Take back the newest edit.
     Undo,
     /// Put the newest undone edit back.
@@ -46,9 +56,11 @@ pub enum EditAction {
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
-/// blank cell; `u` undoes and `Ctrl-u` redoes; `s` saves; `Esc` toggles the
-/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing
-/// either, which `app.rs` resolves by position instead.
+/// blank cell; `Enter` marks the cell under the cursor, `x` cuts, `c`
+/// copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g` cancels;
+/// `s` saves; `Esc` toggles the legend; `Ctrl-C` quits, and no other key
+/// does. Mouse input does nothing either, which `app.rs` resolves by
+/// position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     let tuinix::Input::Key(key) = input else {
         return None;
@@ -60,6 +72,7 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
         return match key.code {
             tuinix::KeyCode::Char('c') => Some(EditAction::CtrlC),
             tuinix::KeyCode::Char('u') => Some(EditAction::Redo),
+            tuinix::KeyCode::Char('g') => Some(EditAction::Cancel),
             _ => None,
         };
     }
@@ -74,6 +87,10 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
         tuinix::KeyCode::Char('f') => Some(EditAction::MoveRight),
         tuinix::KeyCode::Char(' ') => Some(EditAction::Ink),
         tuinix::KeyCode::Backspace => Some(EditAction::Blank),
+        tuinix::KeyCode::Enter => Some(EditAction::Mark),
+        tuinix::KeyCode::Char('x') => Some(EditAction::Cut),
+        tuinix::KeyCode::Char('c') => Some(EditAction::Copy),
+        tuinix::KeyCode::Char('y') => Some(EditAction::Paste),
         tuinix::KeyCode::Char('u') => Some(EditAction::Undo),
         tuinix::KeyCode::Char('s') => Some(EditAction::Save),
         tuinix::KeyCode::Escape => Some(EditAction::ToggleLegend),
@@ -81,9 +98,9 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     }
 }
 
-/// Applies `action` to `state`: the moves, the two writes and undo and redo
-/// change the state, while `Save` and `CtrlC` need the terminal or the file
-/// and are left to `app.rs`.
+/// Applies `action` to `state`: the moves, the writes, the mark's actions
+/// and undo and redo change the state, while `Save` and `CtrlC` need the
+/// terminal or the file and are left to `app.rs`.
 pub fn apply_action(state: &mut EditState, action: EditAction) {
     match action {
         EditAction::MoveLeft => state.move_left(),
@@ -93,6 +110,11 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
         EditAction::CursorTo(position) => state.move_to(position),
         EditAction::Ink => state.ink(),
         EditAction::Blank => state.blank(),
+        EditAction::Mark => state.mark(),
+        EditAction::Cut => state.cut(),
+        EditAction::Copy => state.copy(),
+        EditAction::Paste => state.paste(),
+        EditAction::Cancel => state.cancel(),
         EditAction::Undo => state.undo(),
         EditAction::Redo => state.redo(),
         EditAction::ToggleLegend => state.toggle_legend(),

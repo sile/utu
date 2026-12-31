@@ -131,14 +131,43 @@ fn u_undoes_and_ctrl_u_redoes() {
 }
 
 #[test]
+fn enter_marks_x_cuts_c_copies_y_pastes_and_ctrl_g_cancels() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Enter)),
+        Some(utu::EditAction::Mark)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('x'))),
+        Some(utu::EditAction::Cut)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('c'))),
+        Some(utu::EditAction::Copy)
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('y'))),
+        Some(utu::EditAction::Paste)
+    );
+    assert_eq!(
+        utu::action_for_input(&ctrl('g')),
+        Some(utu::EditAction::Cancel)
+    );
+}
+
+#[test]
+fn a_plain_g_does_not_cancel() {
+    assert_eq!(utu::action_for_input(&key(KeyCode::Char('g'))), None);
+}
+
+#[test]
 fn q_no_longer_quits() {
     assert_eq!(utu::action_for_input(&key(KeyCode::Char('q'))), None);
 }
 
 #[test]
 fn other_keys_and_modifiers_give_none() {
-    assert_eq!(utu::action_for_input(&key(KeyCode::Char('x'))), None);
-    assert_eq!(utu::action_for_input(&key(KeyCode::Enter)), None);
+    assert_eq!(utu::action_for_input(&key(KeyCode::Char(';'))), None);
+    assert_eq!(utu::action_for_input(&ctrl('x')), None);
     assert_eq!(utu::action_for_input(&ctrl('p')), None);
     assert_eq!(utu::action_for_input(&ctrl('q')), None);
     assert_eq!(
@@ -215,6 +244,42 @@ fn applying_undo_and_redo_walks_the_history() {
             state.cells().lines()[0].pixels()[0],
             utul::SpritePixel::Blank
         );
+    });
+}
+
+#[test]
+fn applying_mark_cut_copy_paste_and_cancel_acts_on_the_mark() {
+    in_scratch(|| {
+        let path = write("mark_actions.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, utu::EditAction::Mark);
+        assert_eq!(state.marked(), [utul::Position::ORIGIN]);
+
+        utu::apply_action(&mut state, utu::EditAction::Cancel);
+        assert!(state.marked().is_empty());
+
+        utu::apply_action(&mut state, utu::EditAction::Mark);
+        utu::apply_action(&mut state, utu::EditAction::Copy);
+        assert_eq!(state.marked(), [utul::Position::ORIGIN]);
+
+        utu::apply_action(
+            &mut state,
+            utu::EditAction::CursorTo(utul::Position { x: 1, y: 1 }),
+        );
+        utu::apply_action(&mut state, utu::EditAction::Paste);
+        assert_eq!(state.marked(), [utul::Position { x: 1, y: 1 }]);
+        assert_eq!(state.cells().lines()[1].pixels()[1], utul::SpritePixel::Ink);
+
+        utu::apply_action(&mut state, utu::EditAction::Cut);
+        assert_eq!(state.marked(), [utul::Position { x: 1, y: 1 }]);
+        assert_eq!(
+            state.cells().lines()[1].pixels()[1],
+            utul::SpritePixel::Blank
+        );
+
+        utu::apply_action(&mut state, utu::EditAction::Copy);
+        assert!(state.marked().is_empty());
     });
 }
 
