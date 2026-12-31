@@ -80,22 +80,15 @@ fn the_sprite_is_centred_on_an_even_canvas() {
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         // The canvas is the 6 by 10 screen less the two lower bands: 4 rows.
-        let mut state = state;
         let screen = utu::EditScreen::new(&state, tuinix::Size { rows: 6, cols: 10 });
         let frame = screen.frame();
 
         // Sprite 2x2 cells is 4 columns by 2 rows: the origin is (1, 3).
-        // The cursor starts on the top-left cell, drawn as `🟥`.
-        assert_eq!(char_at(&frame, 1, 3), '🟥');
+        // The cells keep `⬛`/`⬜`; the cursor shows as an underline.
+        assert_eq!(char_at(&frame, 1, 3), '⬛');
         assert_eq!(char_at(&frame, 1, 5), '⬜');
         assert_eq!(char_at(&frame, 2, 3), '⬜');
         assert_eq!(char_at(&frame, 2, 5), '⬜');
-
-        // Off the cursor, the ink cell is `⬛`.
-        state.move_right();
-        let frame = utu::EditScreen::new(&state, tuinix::Size { rows: 6, cols: 10 }).frame();
-        assert_eq!(char_at(&frame, 1, 3), '⬛');
-        assert_eq!(char_at(&frame, 1, 5), '🟨');
     });
 }
 
@@ -103,8 +96,7 @@ fn the_sprite_is_centred_on_an_even_canvas() {
 fn the_sprite_is_centred_rounding_down_when_odd() {
     in_scratch(|| {
         let path = write("odd.json", TWO_BY_TWO);
-        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-        state.move_right();
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         // 5 rows less the two bands is a 3-row canvas: 3 - 2 = 1 left over ->
         // 0; 9 - 4 = 5 columns -> 2.
@@ -112,7 +104,7 @@ fn the_sprite_is_centred_rounding_down_when_odd() {
         let frame = screen.frame();
 
         assert_eq!(char_at(&frame, 0, 2), '⬛');
-        assert_eq!(char_at(&frame, 0, 4), '🟨');
+        assert_eq!(char_at(&frame, 0, 4), '⬜');
         assert_eq!(char_at(&frame, 1, 2), '⬜');
         assert_eq!(char_at(&frame, 1, 4), '⬜');
     });
@@ -126,13 +118,7 @@ fn a_sprite_larger_than_the_canvas_is_clipped_at_the_top_left() {
             r#"[{"utul":"0.1"},
                 {"type":"sprite","name":"big","pixels":["⬛⬜⬛⬜⬛","⬜⬛⬜⬛⬜","⬛⬜⬛⬜⬛"]}]"#,
         );
-        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-        // Move off the top-left cell so the clipped cells are drawn plain; the
-        // sprite has three rows, so the bottom row is off-screen at (3, 0).
-        state.move_down();
-        state.move_down();
-        state.move_to(utul::Position { x: 3, y: 2 });
-        state.move_to(utul::Position { x: 4, y: 2 });
+        let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         // 2 rows less the two bands leaves a 0-row canvas; make the screen
         // 4 rows so the canvas is 2 rows: five cells wide is 10 columns,
@@ -214,8 +200,8 @@ fn a_marked_cell_is_drawn_in_reverse_video() {
         assert_eq!(plain.value(), '⬜');
         assert!(!plain.style().reverse);
 
-        // A marked ink cell keeps `⬛` in reverse video when the cursor is
-        // not on it.
+        // A marked ink cell is `🟥` in reverse video when the cursor is not
+        // on it.
         state.move_to(utul::Position { x: 0, y: 0 });
         state.mark();
         state.move_down();
@@ -225,30 +211,30 @@ fn a_marked_cell_is_drawn_in_reverse_video() {
             .find(|(p, _)| p.row == 1 && p.col == 3)
             .expect("the marked ink cell is painted")
             .1;
-        assert_eq!(marked.value(), '⬛');
+        assert_eq!(marked.value(), '🟥');
         assert!(marked.style().reverse);
     });
 }
 
 #[test]
-fn the_cursor_cell_is_drawn_with_a_coloured_square() {
+fn the_cursor_cell_keeps_its_glyph_and_is_underlined() {
     in_scratch(|| {
         let path = write("cursor_glyph.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
         let size = tuinix::Size { rows: 6, cols: 10 };
 
-        // The cursor starts on the ink cell: `🟥`.
+        // The cursor starts on the ink cell: `⬛` underlined, not reversed.
         let frame = utu::EditScreen::new(&state, size).frame();
         let cursor = frame
             .chars()
             .find(|(p, _)| p.row == 1 && p.col == 3)
             .expect("the cursor cell is painted")
             .1;
-        assert_eq!(cursor.value(), '🟥');
+        assert_eq!(cursor.value(), '⬛');
         assert!(cursor.style().underline);
         assert!(!cursor.style().reverse);
 
-        // On the blank cell: `🟨`.
+        // On the blank cell: `⬜` underlined.
         state.move_right();
         let frame = utu::EditScreen::new(&state, size).frame();
         let cursor = frame
@@ -256,12 +242,13 @@ fn the_cursor_cell_is_drawn_with_a_coloured_square() {
             .find(|(p, _)| p.row == 1 && p.col == 5)
             .expect("the cursor cell is painted")
             .1;
-        assert_eq!(cursor.value(), '🟨');
+        assert_eq!(cursor.value(), '⬜');
+        assert!(cursor.style().underline);
     });
 }
 
 #[test]
-fn a_cursor_cell_that_is_marked_keeps_the_cursor_square_in_reverse() {
+fn a_cursor_cell_that_is_marked_is_reversed_and_underlined() {
     in_scratch(|| {
         let path = write("both.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
@@ -279,7 +266,10 @@ fn a_cursor_cell_that_is_marked_keeps_the_cursor_square_in_reverse() {
         assert!(cell.style().underline);
 
         // The terminal cursor still sits on the cell.
-        assert_eq!(utu::EditScreen::new(&state, size).cursor(), None);
+        assert_eq!(
+            utu::EditScreen::new(&state, size).cursor(),
+            Some(tuinix::Position { row: 1, col: 3 })
+        );
     });
 }
 
@@ -290,12 +280,18 @@ fn the_cursor_position_follows_the_cell_in_the_centred_sprite() {
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
         let size = tuinix::Size { rows: 6, cols: 10 };
 
-        assert_eq!(utu::EditScreen::new(&state, size).cursor(), None);
+        assert_eq!(
+            utu::EditScreen::new(&state, size).cursor(),
+            Some(tuinix::Position { row: 1, col: 3 })
+        );
 
         state.move_right();
         state.move_down();
 
-        assert_eq!(utu::EditScreen::new(&state, size).cursor(), None);
+        assert_eq!(
+            utu::EditScreen::new(&state, size).cursor(),
+            Some(tuinix::Position { row: 2, col: 5 })
+        );
     });
 }
 
@@ -312,7 +308,10 @@ fn the_cursor_position_is_none_when_the_cell_is_clipped_away() {
         let size = tuinix::Size { rows: 3, cols: 4 };
 
         state.move_to(utul::Position { x: 1, y: 0 });
-        assert_eq!(utu::EditScreen::new(&state, size).cursor(), None);
+        assert_eq!(
+            utu::EditScreen::new(&state, size).cursor(),
+            Some(tuinix::Position { row: 0, col: 2 })
+        );
 
         // The third cell starts at column 4, past the 4-column screen.
         state.move_to(utul::Position { x: 2, y: 0 });
