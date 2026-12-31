@@ -3,8 +3,8 @@
 ## Summary
 
 Undo is not limited to the cells: it takes back what an edit to the mark
-changes as well. A mark changed by `Ink`, `Blank`, `Cut` or `Paste`, a
-mark change by a means of picking cells, and the cells an edit writes
+changes as well. A mark changed by `Ink`, `Blank`, `Cut`, `Copy` or `Paste`,
+a mark change by a means of picking cells, and the cells an edit writes
 (`Ink`, `Blank`, `Cut`, `Paste`), are all part of what undo takes
 back. The details of how each edit touches the mark
 are settled with the mark in [20261230-rfc-mark](20261230-rfc-mark.md). The
@@ -31,8 +31,8 @@ anything else with them. If instead the user marked the ten cells and then
 pressed undo to unmark them, nothing happens at all, because a mark is not a
 cell change to step back through.
 
-The mark is state the user built out of many presses, and the next `Cut`
-or `Paste` is about it. It is not painted into the grid, so
+The mark is state the user built out of many presses, and the next `Cut`,
+`Copy` or `Paste` is about it. It is not painted into the grid, so
 "changed a cell" picks it out as a side effect rather than as a thing undo
 is for, but the user thinks of it as what was done.
 What undo is about is not obvious from the grid alone, so the rule has to be
@@ -49,7 +49,7 @@ argued with; a number written down can be changed later, on purpose.
 
 The rule is about the object of undo, not its form: undo is not limited to
 the cells, and it includes the mark. A change to the mark — a mark press on a
-cell, or a mark changed by `Ink`, `Blank`, `Cut` or `Paste` — is part of what undo
+cell, or a mark changed by `Ink`, `Blank`, `Cut`, `Copy` or `Paste` — is part of what undo
 takes back, along with the cells that the same edit changed. Undo puts the
 mark back as it was before the edit; how
 exactly each edit touches the mark, whether one mark press is one step or

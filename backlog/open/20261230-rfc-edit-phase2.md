@@ -82,6 +82,7 @@ Mark                 a cell under the cursor: toggle it in the mark
 Undo                 put back what the last edit changed (cells, mark)
 Redo                 put the last undone edit back
 Cut                  blank the marked cells, leaving the ink cells as the mark
+Copy                 lift the ink cells into the mark, leaving the sprite as it is
 Paste                write the mark's shape at the cursor, the written cells as the mark
 Cancel               break off what is pending, return to a neutral state
 ```
@@ -101,7 +102,7 @@ break off what they are doing gets a neutral state to start again from. What
 is pending is dropped without an edit; a finished edit is left to `Undo`.
 
 The candidate keys are `;` for mark (a key not yet chosen; `;` is only one
-candidate), `x` cut, `y` paste, `u` undo, `C-u` redo, `g` cancel. How they are spelled in the legend is left to the
+candidate), `x` cut, `c` copy, `y` paste, `u` undo, `C-u` redo, `g` cancel. How they are spelled in the legend is left to the
 binding RFC too. The candidate keys are only a suggestion: this RFC neither
 picks nor rejects any of them.
 
@@ -133,7 +134,8 @@ where a cut shape lives. The mark's core is settled in
 
 Cut leaves the marked cells blank and makes the cells that were ink the new
 mark, in one edit; a mark whose cells are all blank lifts nothing and
-becomes an empty mark.
+becomes an empty mark. Copy leaves the same cells in the sprite and makes
+them the mark: it is `Cut` without the blanking.
 Paste writes the shape of the mark at the cursor, the shape taken at offsets
 from the mark's top-left corner, and makes the cells it wrote the new mark,
 so it can be pasted once more; a part of the shape that does not fit in the
@@ -154,7 +156,7 @@ what is still pending.
 
 What it drops is everything pending: the mark, and the paste waiting for a
 key that the paste RFC adds. It does not undo anything that is already an
-edit: an edit made by `Ink`, `Blank`, `Cut`, `Paste` or a `Mark` is
+edit: an edit made by `Ink`, `Blank`, `Cut`, `Copy`, `Paste` or a `Mark` is
 in the history, and `Undo` is what takes it back; the cursor stays
 where it is; the history is left alone. Dropping the mark is not an edit and
 records nothing. With nothing pending the editor is already neutral and
@@ -174,7 +176,7 @@ The library is Sans I/O, so the new state goes in the library:
 
 - `edit_state.rs` gains the history (undo and redo stacks of `Edit`) and the
   mark (a set of `(x, y)` cells). The editing methods (`ink`, `blank`,
-  `mark`, `cut`, `paste`, `undo`, `redo`, `cancel`) stay there,
+  `mark`, `cut`, `copy`, `paste`, `undo`, `redo`, `cancel`) stay there,
   and `toggle` is removed; `EditState` is still a plain value with no
   terminal.
 - `edit_action.rs` maps the new keys to the new `EditAction`s and
@@ -229,7 +231,7 @@ This RFC settles what phase 2 does, not how it is driven. These are left to
 separate RFCs:
 
 - The key bindings of the new actions, and how they are spelled in the
-  legend (which keys mark, cut, paste, undo, redo and cancel; how
+  legend (which keys mark, cut, copy, paste, undo, redo and cancel; how
   redo is written; what `Space` and `Backspace` read as in the legend; the
   order of the legend rows).
 - A paste preview at the cursor before the shape is put down, and whether
