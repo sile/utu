@@ -102,10 +102,12 @@ break off what they are doing gets a neutral state to start again from. What
 is pending is dropped and recorded as a mark change, so it can be undone; a
 finished edit is left to `Undo`.
 
-The candidate keys are `;` for mark (a key not yet chosen; `;` is only one
-candidate), `x` cut, `c` copy, `y` paste, `u` undo, `C-u` redo, `g` cancel. How they are spelled in the legend is left to the
-binding RFC too. The candidate keys are only a suggestion: this RFC neither
-picks nor rejects any of them.
+The candidate keys are `Enter` (⏎) for mark, `x` cut, `c` copy, `y` paste,
+`u` undo, `C-u` redo, `C-g` cancel. `C-g` for cancel and `Enter` for mark
+are by the user's choice: a mistyped cancel is harmless where a mistyped
+letter could act on a cell, and `Enter` is where a user reaches to confirm;
+the rest are only a suggestion, and this RFC neither picks nor rejects any
+of them. How they are spelled in the legend is left to the binding RFC too.
 
 ### Undo and redo
 

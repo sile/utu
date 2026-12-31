@@ -15,8 +15,8 @@ settled here, as the implementation goes.
 
 The design is the RFC's. The key bindings and legend notation are left to a
 separate RFC by the RFC itself; until that arrives, the candidate keys the
-RFC names (`;` mark — a candidate only, not a decision that the mark key is
-`;` — `x` cut, `c` copy, `y` paste, `u` undo, `C-u` redo, `g` cancel) are
+RFC names (`Enter` mark, `x` cut, `c` copy, `y` paste, `u` undo, `C-u` redo,
+`C-g` cancel) are
 used for the new actions, so the first cut's legend rows
 change to the new keys and the binding RFC decides whether to keep them.
 Quitting is `Ctrl-C` alone: `q` is a plain letter one mistyped key away from
