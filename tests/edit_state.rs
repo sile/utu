@@ -455,6 +455,407 @@ fn save_text_keeps_the_sprite_classes_and_leaves_the_state_dirty_until_marked() 
 }
 
 #[test]
+fn a_mark_is_a_scatter_and_marking_the_same_cell_twice_unmarks_it() {
+    in_scratch(|| {
+        let path = write("mark_scatter.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        assert!(state.marked().is_empty());
+
+        state.mark();
+        state.move_right();
+        state.mark();
+        assert_eq!(state.marked(), vec![(0, 0), (1, 0)]);
+        assert!(!state.is_dirty(), "a mark changes no cell");
+
+        state.mark();
+        assert_eq!(state.marked(), vec![(0, 0)]);
+    });
+}
+
+#[test]
+fn inking_over_a_mark_fills_every_marked_cell_and_clears_the_mark() {
+    in_scratch(|| {
+        let path = write("ink_mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark the top-right cell and the bottom-left cell, then ink.
+        state.move_right();
+        state.mark();
+        state.move_to(0, 1);
+        state.mark();
+        state.ink();
+
+        assert!(state.marked().is_empty());
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Ink]
+        );
+        assert_eq!(
+            state.cells().lines()[1].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
+        );
+    });
+}
+
+#[test]
+fn blanking_over_a_mark_fills_every_marked_cell_and_clears_the_mark() {
+    in_scratch(|| {
+        let path = write("blank_mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.move_to(1, 1);
+        state.mark();
+        state.blank();
+
+        assert!(state.marked().is_empty());
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
+        );
+        assert_eq!(
+            state.cells().lines()[1].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
+        );
+    });
+}
+
+#[test]
+fn inking_a_mark_of_cells_that_all_hold_ink_still_records_the_cleared_mark() {
+    in_scratch(|| {
+        let path = write("ink_mark_noop.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // The top-left cell is already `⬛`: the ink changes no cell but
+        // clears the mark, so it is recorded and undo brings the mark back.
+        state.mark();
+        state.ink();
+
+        assert!(state.marked().is_empty());
+        assert!(!state.is_dirty(), "no cell changed");
+        assert_eq!(state.undo_len(), 2);
+
+        state.undo();
+        assert_eq!(state.marked(), vec![(0, 0)]);
+    });
+}
+
+#[test]
+fn cut_blanks_the_marked_cells_and_lifts_the_ink_cells_into_the_mark() {
+    in_scratch(|| {
+        let path = write("cut.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark the top-left (ink) and top-right (blank) cells, then cut.
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.cut();
+
+        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
+        );
+    });
+}
+
+#[test]
+fn cutting_a_blank_mark_empties_it_and_is_recorded_though_no_cell_changes() {
+    in_scratch(|| {
+        let path = write("cut_blank.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.move_right();
+        state.mark();
+        state.cut();
+
+        assert!(state.marked().is_empty());
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
+        );
+        assert!(!state.is_dirty(), "no cell changed");
+        // One record for the mark and one for the cut.
+        assert_eq!(state.undo_len(), 2);
+
+        state.undo();
+        assert_eq!(state.marked(), vec![(1, 0)]);
+    });
+}
+
+#[test]
+fn copy_lifts_the_ink_cells_into_the_mark_without_blanking_them() {
+    in_scratch(|| {
+        let path = write("copy.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.copy();
+
+        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
+        );
+    });
+}
+
+#[test]
+fn copy_that_lifts_the_cells_the_mark_already_holds_changes_nothing() {
+    in_scratch(|| {
+        let path = write("copy_noop.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        let records = state.undo_len();
+        state.copy();
+
+        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(state.undo_len(), records);
+    });
+}
+
+#[test]
+fn paste_writes_the_shape_at_the_cursor_and_makes_the_written_cells_the_mark() {
+    in_scratch(|| {
+        let path = write("paste.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Copy the top-left ink cell, move to the bottom-right and paste: the
+        // top-left corner of the shape lands on the cursor.
+        state.mark();
+        state.copy();
+        state.move_to(1, 1);
+        state.paste();
+
+        assert_eq!(
+            state.cells().lines()[1].pixels(),
+            [utul::SpritePixel::Blank, utul::SpritePixel::Ink]
+        );
+        assert_eq!(state.marked(), vec![(1, 1)]);
+        assert_eq!((state.x(), state.y()), (1, 1), "the cursor does not move");
+    });
+}
+
+#[test]
+fn paste_at_the_bottom_right_drops_what_does_not_fit() {
+    in_scratch(|| {
+        let path = write("paste_overflow.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark a two-cell shape (0,0) and (1,0), copy it as a shape, then
+        // paste with its top-left on the bottom row: the second cell of the
+        // shape falls outside the sprite.
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.copy();
+        state.move_to(0, 1);
+        state.paste();
+
+        assert_eq!(
+            state.cells().lines()[1].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
+        );
+        assert_eq!(state.marked(), vec![(0, 1)]);
+    });
+}
+
+#[test]
+fn a_second_paste_writes_the_same_shape_from_the_mark_it_wrote() {
+    in_scratch(|| {
+        let path = write("paste_twice.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark the two-cell top row as the shape (it is already ink, so it
+        // is the mark as it is), then paste it on the bottom row: the paste
+        // leaves the shape as the mark, so pasting again on the same cells
+        // changes nothing.
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.move_to(0, 1);
+        state.paste();
+        assert_eq!(state.marked(), vec![(0, 1), (1, 1)]);
+        let records = state.undo_len();
+
+        state.paste();
+
+        assert_eq!(state.marked(), vec![(0, 1), (1, 1)]);
+        assert_eq!(
+            state.undo_len(),
+            records,
+            "the same shape over the same cells records nothing"
+        );
+    });
+}
+
+#[test]
+fn a_paste_with_no_mark_does_nothing() {
+    in_scratch(|| {
+        let path = write("paste_no_mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.paste();
+
+        assert!(!state.is_dirty());
+        assert_eq!(state.undo_len(), 0);
+    });
+}
+
+#[test]
+fn a_paste_over_ink_cells_changes_only_the_mark_and_leaves_the_state_clean() {
+    in_scratch(|| {
+        let path = write("paste_over_ink.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Ink the top row and mark its two cells, then move the cursor to the
+        // right cell and paste: the shape is the two-cell top row, which is
+        // placed with its top-left on the cursor. That writes ink over the
+        // right cell (already ink) and drops the second cell, so no cell
+        // changes; the mark becomes the one cell at the cursor.
+        state.ink();
+        state.move_right();
+        state.ink();
+        state.move_to(0, 0);
+        state.mark();
+        state.move_right();
+        state.mark();
+        assert_eq!(state.marked(), vec![(0, 0), (1, 0)]);
+        state.mark_saved();
+
+        state.paste();
+
+        assert_eq!(state.marked(), vec![(1, 0)]);
+        assert_eq!(
+            state.cells().lines()[0].pixels(),
+            [utul::SpritePixel::Ink, utul::SpritePixel::Ink]
+        );
+        assert!(!state.is_dirty(), "the paste wrote over ink cells only");
+    });
+}
+
+#[test]
+fn cancel_clears_the_mark_and_is_recorded() {
+    in_scratch(|| {
+        let path = write("cancel.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.cancel();
+
+        assert!(state.marked().is_empty());
+        assert!(!state.is_dirty(), "no cell changed");
+        assert_eq!(state.undo_len(), 2);
+    });
+}
+
+#[test]
+fn cancel_with_no_mark_does_nothing() {
+    in_scratch(|| {
+        let path = write("cancel_empty.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.cancel();
+
+        assert!(!state.is_dirty());
+        assert_eq!(state.undo_len(), 0);
+    });
+}
+
+#[test]
+fn undo_of_a_mark_change_puts_the_mark_back() {
+    in_scratch(|| {
+        let path = write("undo_mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.undo();
+        assert!(state.marked().is_empty());
+
+        state.redo();
+        assert_eq!(state.marked(), vec![(0, 0)]);
+    });
+}
+
+#[test]
+fn undo_of_cut_puts_the_cells_and_the_mark_back_together() {
+    in_scratch(|| {
+        let path = write("undo_cut.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.cut();
+        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(
+            state.cells().lines()[0].pixels()[0],
+            utul::SpritePixel::Blank
+        );
+
+        state.undo();
+        assert_eq!(state.marked(), vec![(0, 0), (1, 0)]);
+        assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
+    });
+}
+
+#[test]
+fn undo_of_paste_puts_the_mark_and_the_cells_back() {
+    in_scratch(|| {
+        let path = write("undo_paste.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.copy();
+        state.move_to(1, 1);
+        state.paste();
+
+        state.undo();
+
+        assert_eq!(state.marked(), vec![(0, 0)]);
+        assert_eq!(
+            state.cells().lines()[1].pixels()[1],
+            utul::SpritePixel::Blank
+        );
+    });
+}
+
+#[test]
+fn undo_of_cancel_puts_the_mark_back() {
+    in_scratch(|| {
+        let path = write("undo_cancel.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.cancel();
+        assert!(state.marked().is_empty());
+
+        state.undo();
+        assert_eq!(state.marked(), vec![(0, 0)]);
+    });
+}
+
+#[test]
+fn undo_of_a_mark_only_record_leaves_the_state_clean() {
+    in_scratch(|| {
+        let path = write("undo_mark_dirty.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.mark_saved();
+        assert!(!state.is_dirty());
+
+        state.undo();
+        assert!(!state.is_dirty(), "the mark changed, no cell did");
+    });
+}
+
+#[test]
 fn opening_a_document_that_does_not_check_fails_before_editing() {
     in_scratch(|| {
         let path = write(

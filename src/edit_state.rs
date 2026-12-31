@@ -4,7 +4,7 @@
 //! and turns input into changes of it, and the tests cover it without a
 //! terminal.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use crate::document::format;
 use crate::load::{LoadError, load};
@@ -12,6 +12,13 @@ use crate::load::{LoadError, load};
 /// How many edits the undo history keeps; older ones are dropped from the
 /// bottom of the undo stack as new edits arrive.
 const HISTORY_LIMIT: usize = 1000;
+
+/// A marked cell of the sprite: its `x` and `y`.
+///
+/// A mark is a set of these cells in no particular order, and the set is
+/// ordered so that the history can compare two marks and a test can read
+/// one back as a list.
+type Mark = BTreeSet<(u32, u32)>;
 
 /// One cell an edit changed: where it is in the sprite, and the pixel it
 /// held before and after the edit.
@@ -55,6 +62,15 @@ impl Edit {
             step.apply(state);
         }
     }
+
+    /// Whether the edit changed any cell. The file holds the cells and not
+    /// the mark, so an edit that changed only the mark leaves the session
+    /// as the file holds it.
+    fn changes_cells(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|step| matches!(step, UndoStep::Cells(_)))
+    }
 }
 
 /// The parts of the session an [`UndoStep`] can put a value into. A step
@@ -63,6 +79,8 @@ impl Edit {
 struct UndoState<'a> {
     /// The cells being edited.
     cells: &'a mut utul::SpritePixels,
+    /// The mark, the set of cells the edits that work on many cells act on.
+    mark: &'a mut Mark,
 }
 
 /// One thing an edit changed, with the value before and after the edit.
@@ -70,6 +88,13 @@ struct UndoState<'a> {
 enum UndoStep {
     /// Cells the edit changed.
     Cells(Vec<CellChange>),
+    /// The mark the edit changed, as the whole mark before and after it.
+    Mark {
+        /// The mark before the edit.
+        before: Mark,
+        /// The mark after the edit.
+        after: Mark,
+    },
 }
 
 impl UndoStep {
@@ -81,6 +106,7 @@ impl UndoStep {
                     set_pixel(state.cells, change.x, change.y, change.before);
                 }
             }
+            Self::Mark { before, .. } => *state.mark = before.clone(),
         }
     }
 
@@ -92,6 +118,7 @@ impl UndoStep {
                     set_pixel(state.cells, change.x, change.y, change.after);
                 }
             }
+            Self::Mark { after, .. } => *state.mark = after.clone(),
         }
     }
 }
@@ -196,6 +223,9 @@ pub struct EditState {
     dirty: bool,
     /// Whether the legend is shown: `Esc` toggles it.
     legend_visible: bool,
+    /// The marked cells: the edits that work on many cells at once act on
+    /// them. Starts empty.
+    mark: Mark,
     /// The edits made so far, oldest first; the newest is at the back.
     undo: VecDeque<Edit>,
     /// The edits undone and not yet redone, most recently undone at the
@@ -252,6 +282,7 @@ impl EditState {
             y: 0,
             dirty: false,
             legend_visible: true,
+            mark: Mark::new(),
             undo: VecDeque::new(),
             redo: Vec::new(),
         })
@@ -340,6 +371,11 @@ impl EditState {
         (self.undo_len(), self.redo_len())
     }
 
+    /// The marked cells, as a list of `(x, y)` cells.
+    pub fn marked(&self) -> Vec<(u32, u32)> {
+        self.mark.iter().copied().collect()
+    }
+
     /// Where the cursor points, as a `utul::Position` over the sprite.
     pub fn cursor(&self) -> utul::Position {
         utul::Position {
@@ -406,74 +442,296 @@ impl EditState {
         self.y = y.min(size.height() - 1);
     }
 
-    /// Writes `⬛` to the cell under the cursor and marks the session dirty.
-    /// Does nothing when the sprite has no cell, or when the cell already
-    /// holds `⬛`: the state stays clean then.
+    /// Adds the cell under the cursor to the mark when it is not marked,
+    /// and removes it when it is. A press that changes the mark records it
+    /// on the undo history; it leaves the session's dirty flag alone, since
+    /// the file holds the cells and the mark changed no cell. A press on a
+    /// sprite with no cell does nothing and records nothing.
+    pub fn mark(&mut self) {
+        let size = self.size();
+        if self.x >= size.width() || self.y >= size.height() {
+            return;
+        }
+        let before = self.mark.clone();
+        if !self.mark.remove(&(self.x, self.y)) {
+            self.mark.insert((self.x, self.y));
+        }
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: self.mark.clone(),
+            }],
+        });
+    }
+
+    /// Fills every marked cell with `⬛` and ends the mark, as one edit;
+    /// with no mark it writes `⬛` to the cell under the cursor. Does nothing
+    /// when the mark is empty and the cell already holds `⬛`, or when the
+    /// sprite has no cell: the state stays clean then.
     pub fn ink(&mut self) {
-        self.write(utul::SpritePixel::Ink);
+        self.write_marked(utul::SpritePixel::Ink);
     }
 
-    /// Writes `⬜` to the cell under the cursor and marks the session dirty.
-    /// Does nothing when the sprite has no cell, or when the cell already
-    /// holds `⬜`: the state stays clean then.
+    /// Fills every marked cell with `⬜` and ends the mark, as one edit;
+    /// with no mark it writes `⬜` to the cell under the cursor. Does nothing
+    /// when the mark is empty and the cell already holds `⬜`, or when the
+    /// sprite has no cell: the state stays clean then.
     pub fn blank(&mut self) {
-        self.write(utul::SpritePixel::Blank);
+        self.write_marked(utul::SpritePixel::Blank);
     }
 
-    /// Undoes the newest edit: puts the cells it changed back to what they
-    /// held before it, and moves the record to the redo stack. Marks the
-    /// session dirty, so that undoing past a save brings the `*` back. Does
-    /// nothing when there is no edit to undo.
+    /// Blanks every marked cell and makes the cells that held `⬛` the new
+    /// mark, as one edit. A mark whose cells are all blank lifts nothing
+    /// and the mark becomes empty; that changes the mark, so it is recorded
+    /// though no cell changes. Does nothing, and records nothing, when there
+    /// is no mark.
+    pub fn cut(&mut self) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let before = self.mark.clone();
+        let mut changes = Vec::new();
+        let mut lifted = Mark::new();
+        for &(x, y) in &self.mark {
+            if let Some(before_pixel) = self.pixel_at(x, y)
+                && before_pixel == utul::SpritePixel::Ink
+            {
+                changes.push(CellChange {
+                    x,
+                    y,
+                    before: before_pixel,
+                    after: utul::SpritePixel::Blank,
+                });
+                lifted.insert((x, y));
+            }
+        }
+        for change in &changes {
+            set_pixel(&mut self.cells, change.x, change.y, change.after);
+        }
+        let changed_cells = !changes.is_empty();
+        self.mark = lifted.clone();
+        let mut steps = Vec::new();
+        if changed_cells {
+            steps.push(UndoStep::Cells(changes));
+        }
+        steps.push(UndoStep::Mark {
+            before,
+            after: lifted,
+        });
+        self.record(Edit { steps });
+        if changed_cells {
+            self.dirty = true;
+        }
+    }
+
+    /// Makes the marked cells that hold `⬛` the mark, without changing any
+    /// cell. On a mark whose cells are all blank the mark becomes empty and
+    /// that is recorded; a copy that lifts the cells the mark already holds
+    /// changes neither cell nor mark, and records nothing. Does nothing
+    /// when there is no mark. A copy leaves the session's dirty flag alone,
+    /// since it changes no cell.
+    pub fn copy(&mut self) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let before = self.mark.clone();
+        let lifted: Mark = self
+            .mark
+            .iter()
+            .copied()
+            .filter(|&(x, y)| self.pixel_at(x, y) == Some(utul::SpritePixel::Ink))
+            .collect();
+        if lifted == before {
+            return;
+        }
+        self.mark = lifted.clone();
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: lifted,
+            }],
+        });
+    }
+
+    /// Writes the shape of the mark at the cursor, with the mark's top-left
+    /// corner on the cursor's cell, and makes the cells it wrote the new
+    /// mark; what does not fit in the sprite is dropped. The cursor does not
+    /// move. Does nothing, and records nothing, when there is no mark.
+    ///
+    /// The shape is the mark's cells taken at their offsets from the mark's
+    /// top-left corner, one ink cell at each offset: a mark has no pixel of
+    /// its own, so a mark of blank cells is pasted as ink.
+    pub fn paste(&mut self) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let Some((min_x, min_y)) = self.mark.iter().copied().min() else {
+            return;
+        };
+        let size = self.size();
+        let mut changes = Vec::new();
+        let mut written = Mark::new();
+        for &(x, y) in &self.mark {
+            let nx = self.x + (x - min_x);
+            let ny = self.y + (y - min_y);
+            if nx >= size.width() || ny >= size.height() {
+                continue;
+            }
+            let before = self
+                .pixel_at(nx, ny)
+                .expect("a cell inside the sprite has a pixel");
+            if before != utul::SpritePixel::Ink {
+                changes.push(CellChange {
+                    x: nx,
+                    y: ny,
+                    before,
+                    after: utul::SpritePixel::Ink,
+                });
+            }
+            written.insert((nx, ny));
+        }
+        let before_mark = self.mark.clone();
+        for change in &changes {
+            set_pixel(&mut self.cells, change.x, change.y, change.after);
+        }
+        self.mark = written.clone();
+        let changed_cells = !changes.is_empty();
+        let mut steps = Vec::new();
+        if changed_cells {
+            steps.push(UndoStep::Cells(changes));
+        }
+        if before_mark != written {
+            steps.push(UndoStep::Mark {
+                before: before_mark,
+                after: written,
+            });
+        }
+        if steps.is_empty() {
+            return;
+        }
+        self.record(Edit { steps });
+        if changed_cells {
+            self.dirty = true;
+        }
+    }
+
+    /// Drops what is pending: the mark for now, and whatever pending state a
+    /// later edit adds. The dropped mark is recorded, so `undo` puts it
+    /// back. Does nothing, and records nothing, when the mark is empty.
+    /// Leaves the session's dirty flag alone, since it changes no cell.
+    pub fn cancel(&mut self) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let before = self.mark.clone();
+        self.mark.clear();
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: Mark::new(),
+            }],
+        });
+    }
+
+    /// Undoes the newest edit: puts the cells and the mark it changed back
+    /// to what they held before it, and moves the record to the redo stack.
+    /// Marks the session dirty when the edit changed a cell, so that undoing
+    /// past a save brings the `*` back; a record that changed only the mark
+    /// leaves it as it was. Does nothing when there is no edit to undo.
     pub fn undo(&mut self) {
         let Some(edit) = self.undo.pop_back() else {
             return;
         };
         edit.revert(&mut UndoState {
             cells: &mut self.cells,
+            mark: &mut self.mark,
         });
+        if edit.changes_cells() {
+            self.dirty = true;
+        }
         self.redo.push(edit);
-        self.dirty = true;
     }
 
-    /// Redoes the newest undone edit: puts the cells it changed back to what
-    /// they held after it, and moves the record back to the undo stack. Does
-    /// nothing when there is nothing to redo.
+    /// Redoes the newest undone edit: puts the cells and the mark it changed
+    /// back to what they held after it, and moves the record back to the
+    /// undo stack. Marks the session dirty when the edit changed a cell.
+    /// Does nothing when there is nothing to redo.
     pub fn redo(&mut self) {
         let Some(edit) = self.redo.pop() else {
             return;
         };
         edit.apply(&mut UndoState {
             cells: &mut self.cells,
+            mark: &mut self.mark,
         });
+        if edit.changes_cells() {
+            self.dirty = true;
+        }
         self.undo.push_back(edit);
-        self.dirty = true;
     }
 
-    /// Writes `pixel` to the cell under the cursor. A cell already holding
-    /// `pixel` is left as it is and the session is not marked dirty. A cell
-    /// that changes is recorded as one edit on the undo stack, and the redo
-    /// stack is cleared.
-    fn write(&mut self, pixel: utul::SpritePixel) {
-        let Some(line) = self.cells.lines().get(self.y as usize) else {
-            return;
+    /// The pixel the cell at `x`, `y` holds, or `None` when the cell is
+    /// outside the sprite.
+    fn pixel_at(&self, x: u32, y: u32) -> Option<utul::SpritePixel> {
+        self.cells
+            .lines()
+            .get(y as usize)?
+            .pixels()
+            .get(x as usize)
+            .copied()
+    }
+
+    /// Fills every marked cell with `pixel` and ends the mark, as one edit;
+    /// with no mark it writes `pixel` to the cell under the cursor. A cell
+    /// already holding `pixel` is left as it is. Does nothing, and records
+    /// nothing, when no cell changes and the mark is not cleared.
+    ///
+    /// The record carries the cells that changed and the mark before and
+    /// after; an edit that changes no cell but clears the mark (an `Ink` on
+    /// a mark of cells that all hold `⬛`) is still recorded, since the mark
+    /// changed.
+    fn write_marked(&mut self, pixel: utul::SpritePixel) {
+        let before_mark = self.mark.clone();
+        let targets: Vec<(u32, u32)> = if self.mark.is_empty() {
+            vec![(self.x, self.y)]
+        } else {
+            self.mark.iter().copied().collect()
         };
-        let Some(&before) = line.pixels().get(self.x as usize) else {
-            return;
-        };
-        if before == pixel {
+        let mut changes = Vec::new();
+        for (x, y) in targets {
+            if let Some(before) = self.pixel_at(x, y)
+                && before != pixel
+            {
+                changes.push(CellChange {
+                    x,
+                    y,
+                    before,
+                    after: pixel,
+                });
+            }
+        }
+        for change in &changes {
+            set_pixel(&mut self.cells, change.x, change.y, change.after);
+        }
+        let changed_cells = !changes.is_empty();
+        self.mark.clear();
+        let mut steps = Vec::new();
+        if changed_cells {
+            steps.push(UndoStep::Cells(changes));
+        }
+        if before_mark != self.mark {
+            steps.push(UndoStep::Mark {
+                before: before_mark,
+                after: Mark::new(),
+            });
+        }
+        if steps.is_empty() {
             return;
         }
-        let change = CellChange {
-            x: self.x,
-            y: self.y,
-            before,
-            after: pixel,
-        };
-        self.record(Edit {
-            steps: vec![UndoStep::Cells(vec![change])],
-        });
-        set_pixel(&mut self.cells, self.x, self.y, pixel);
-        self.dirty = true;
+        self.record(Edit { steps });
+        if changed_cells {
+            self.dirty = true;
+        }
     }
 
     /// Records `edit` on the undo stack and clears the redo stack, since a
