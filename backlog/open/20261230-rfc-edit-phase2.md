@@ -133,7 +133,9 @@ where a cut shape lives. The mark's core is settled in
 [20261230-rfc-mark](20261230-rfc-mark.md).
 
 Cut leaves the marked cells blank and makes the cells that were ink the new
-mark, in one edit. Delete leaves the same blank cells and clears the mark.
+mark, in one edit; a mark whose cells are all blank lifts nothing and
+becomes an empty mark. Delete leaves the same blank cells and clears the
+mark.
 Paste writes the shape of the mark at the cursor, the shape taken at offsets
 from the mark's top-left corner, and makes the cells it wrote the new mark,
 so it can be pasted once more; a part of the shape that does not fit in the
