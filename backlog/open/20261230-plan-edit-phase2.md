@@ -1,16 +1,14 @@
-# Plan: Implement the second-cut `utu edit` — undo, cancel, mark, cut, copy and paste
+# Plan: Implement the second-cut `utu edit` — undo and redo, with the ink and blank keys
 
 ## Goal
 
 After the first cut (cursor, toggle, save), `utu edit` gains the editing
-basics the phase 2 RFC settles: `Space` writes ink and `Backspace` writes a
-blank cell (replacing the toggle), `Ink` and `Blank` fill the marked cells
-and clear the mark, the cells can be marked with a scatter (the mark key is
-not yet decided; the RFC's candidate is used for now),
-`Cut`/`Copy`/`Paste` work on the mark (there is no clipboard apart from
-it),
-undo/redo record every edit, and `Cancel` (as Emacs's `C-g`) drops whatever
-is pending and returns to a neutral state. The RFC is
+basics the phase 2 RFC settles, starting from undo: `Space` writes ink and
+`Backspace` writes a blank cell (replacing the toggle), and undo/redo
+record every edit. The mark, `Ink` and `Blank` over a mark,
+`Cut`/`Copy`/`Paste` and `Cancel` build on that undo and are in
+[20261231-plan-mark.md](20261231-plan-mark.md); this plan ends before they
+begin. The RFC is
 [20261230-rfc-edit-phase2.md](../open/20261230-rfc-edit-phase2.md); the details
 it leaves small — the key bindings, the legend rows, the history bound — are
 settled here, as the implementation goes.
@@ -73,70 +71,24 @@ key for it.
       `tests/edit_render.rs` checks the legend rows. Settled while
       implementing: the message reads `undo 2 (1 redo)`, and the legend is 11
       rows by 15 columns.
-- [ ] Add the mark to `edit_state.rs`: a mark is a set of `(x, y)` cells,
-      and `mark()` toggles the cell under the cursor in it. Add `cut()`,
-      `copy()`, `paste()`, `cancel()`, and `EditState::cancel` drops what
-      is pending (the mark for now, and whatever pending state a later RFC adds)
-      in one place. `ink` and `blank` fill the marked
-      cells and clear the mark, as the mark RFC settles. `cut` blanks the
-      marked cells and makes the cells that were ink the mark, in one edit;
-      `copy` makes the cells that were ink the mark without changing a cell;
-      `paste` writes the shape of
-      the mark at the cursor (its top-left corner on the cursor, the cursor
-      not moving), makes the cells it wrote the mark, and drops what does not
-      fit. There is no
-      clipboard apart from the mark.
-      Undo includes the mark: what each edit's record holds and what undo puts
-      back (the cells, the mark) is settled here as the mark is built, as the
-      undo RFC leaves it to the mark's implementation; `cancel` records the
-      mark it dropped, so undo puts it back.
-      Tests cover a scatter mark, marking the same cell twice unmarking it,
-      cut/copy/cancel, paste at the cursor and at the bottom-right corner
-      with the overflow dropped, paste making the written cells the mark so a
-      second paste writes the same shape, and undo of a mark change and of
-      cut/copy/paste putting the mark back.
-- [ ] Add the remaining new actions to `edit_action.rs`: `Mark`, `Cut`,
-      `Copy`, `Paste`, `Cancel`, and `apply_action` applying them (`Undo`
-      and `Redo` are already bound).
-      The candidate keys of the RFC (`;` for mark as a candidate only, `x`
-      cut, `c` copy, `y` paste, `g` cancel) are
-      resolved until the binding RFC, which settles the mark key; the plan
-      does not decide that it is `;`;
-      `cancel` with nothing pending does nothing. Tests resolve
-      each key and check the state after each action.
-- [ ] Paint the mark in `edit_render.rs`: a marked cell is drawn as a
-      reversed cell, the cursor stays the terminal's cursor as the RFC says,
-      and the legend's rows are updated to the new keys (`␣ ink` and
-      `⌫ blank` are already in from the undo step; the mark, cut, copy, paste
-      and cancel rows are added). How the new rows are spelled and
-      ordered is settled here; the binding RFC is left to change it. Tests
-      compare the reversed mark cell and the legend rows.
-- [ ] Check the whole thing by hand against `doodles/cat.json` and
-      `doodles/suicame.json` in a terminal: ink/blank, mark a scatter, cut and
-      copy and paste, undo/redo through a save, cancel a mark, the legend,
-      and
-      that `q` does nothing and `Ctrl-C` quits. Run `cargo fmt --check`,
-      `cargo clippy --all-targets`, `cargo test` and the rustdoc warnings
-      check.
 
 ## Notes
 
 - The RFC's key bindings are candidates only; the binding RFC, not this plan,
   settles them. If it arrives with other keys the bindings in
   `edit_action.rs` and the legend rows change then, not here.
-- Paste is driven like `Ink` and `Blank`: the press puts the shape down at
-  once at the cursor and does not end the mark. A paste that waits for a key
-  at each cell, and a preview, are not part of this cut.
 - The history bound is settled in
   [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
   1000 edits. Undo includes the mark as the same RFC says; the details of
   what each edit records and returns are settled in the step that adds the
-  mark.
+  mark in [20261231-plan-mark.md](20261231-plan-mark.md).
 - Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
   stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
   from the letters the editor now uses.
-- Cut the paste step first if the plan turns out too big: undo, cancel and
-  mark are useful without cut and paste.
+- The mark, cut, copy, paste, cancel and everything built on them are in
+  [20261231-plan-mark.md](20261231-plan-mark.md): the steps 4 to 7 of this
+  plan moved there when the mark's own RFCs arrived, and this plan ends with
+  undo and redo.
 
 ## Outcome
 
