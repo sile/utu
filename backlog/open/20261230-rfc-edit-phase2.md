@@ -84,7 +84,7 @@ Redo                 put the last undone edit back
 Cut                  blank the marked cells, leaving the ink cells as the mark
 Copy                 lift the ink cells into the mark, leaving the sprite as it is
 Paste                write the mark's shape at the cursor, the written cells as the mark
-Cancel               break off what is pending, return to a neutral state
+Cancel               break off what is pending (the mark), return to a neutral state
 ```
 
 `Ink` and `Blank` replace the first cut's toggle: `Space` writes ink and
@@ -99,7 +99,8 @@ length is 1000 edits. Both are settled in
 
 `Cancel` is the editor's general cancel, as Emacs's `C-g`: a user who wants to
 break off what they are doing gets a neutral state to start again from. What
-is pending is dropped without an edit; a finished edit is left to `Undo`.
+is pending is dropped and recorded as a mark change, so it can be undone; a
+finished edit is left to `Undo`.
 
 The candidate keys are `;` for mark (a key not yet chosen; `;` is only one
 candidate), `x` cut, `c` copy, `y` paste, `u` undo, `C-u` redo, `g` cancel. How they are spelled in the legend is left to the
@@ -162,8 +163,9 @@ What it drops is everything pending: the mark, and whatever pending state a
 later RFC adds. It does not undo anything that is already an edit: an edit
 made by `Ink`, `Blank`, `Cut`, `Copy`, `Paste` or a `Mark` is in the history,
 and `Undo` is what takes it back; the cursor stays where it is; the history
-is left alone. Dropping the mark is not an edit and records nothing. With
-nothing pending the editor is already neutral and cancel does nothing.
+is left alone. Dropping the mark is recorded like any other mark change, so
+an `Undo` after a `Cancel` puts the mark back. With nothing pending the
+editor is already neutral and cancel does nothing.
 
 Each RFC that adds a pending state says so, so that cancel knows to drop it.
 

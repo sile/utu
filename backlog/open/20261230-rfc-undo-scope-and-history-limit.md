@@ -64,8 +64,9 @@ and that a record of cells alone is not enough.
 stack. Undo after a save moves the grid and brings the `*` back; redo
 marks the session dirty the same way.
 - `Cancel` drops what is pending (the mark, and whatever pending state a
-later RFC adds) and is not an edit the user made, so nothing is recorded: an
-edit is left to `Undo`, and cancelling a half-done mark is not undoing it.
+later RFC adds) and records that change, so an `Undo` after a `Cancel` puts
+the mark back. An edit is left to `Undo`; cancelling a half-done mark is not
+undoing an edit, but the cancelled mark is itself undoable.
 
 ### The history keeps 1000 edits
 

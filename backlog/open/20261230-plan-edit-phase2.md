@@ -88,8 +88,8 @@ key for it.
       clipboard apart from the mark.
       Undo includes the mark: what each edit's record holds and what undo puts
       back (the cells, the mark) is settled here as the mark is built, as the
-      undo RFC leaves it to the mark's implementation; `cancel` records
-      nothing.
+      undo RFC leaves it to the mark's implementation; `cancel` records the
+      mark it dropped, so undo puts it back.
       Tests cover a scatter mark, marking the same cell twice unmarking it,
       cut/copy/cancel, paste at the cursor and at the bottom-right corner
       with the overflow dropped, paste making the written cells the mark so a
