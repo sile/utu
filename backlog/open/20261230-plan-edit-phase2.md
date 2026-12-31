@@ -4,8 +4,9 @@
 
 After the first cut (cursor, toggle, save), `utu edit` gains the editing
 basics the phase 2 RFC settles: `Space` writes ink and `Backspace` writes a
-blank cell (replacing the toggle), the cells can be marked with a scatter
-(the mark key is not yet decided; the RFC's candidate is used for now),
+blank cell (replacing the toggle), `Ink` and `Blank` fill the marked cells
+and clear the mark, the cells can be marked with a scatter (the mark key is
+not yet decided; the RFC's candidate is used for now),
 `Cut`/`Delete`/`Paste` work on the mark (there is no clipboard apart from
 it),
 undo/redo record every edit, and `Cancel` (as Emacs's `C-g`) drops whatever
@@ -75,11 +76,13 @@ not give `Delete` another meaning.
       and `mark()` toggles the cell under the cursor in it. Add `cut()`,
       `delete()`, `paste()`, `cancel()`, and `EditState::cancel` drops what
       is pending (the mark for now, and the paste's pending state once the
-      paste RFC exists) in one place. `cut` blanks the marked cells and makes
-      the cells that were ink the mark, in one edit; `delete` blanks them and
-      clears the mark; `paste` writes the shape of the mark at the cursor
-      (its top-left corner on the cursor, the cursor not moving), makes the
-      cells it wrote the mark, and drops what does not fit. There is no
+      paste RFC exists) in one place. `ink` and `blank` fill the marked
+      cells and clear the mark, as the mark RFC settles. `cut` blanks the
+      marked cells and makes the cells that were ink the mark, in one edit;
+      `delete` blanks them and clears the mark; `paste` writes the shape of
+      the mark at the cursor (its top-left corner on the cursor, the cursor
+      not moving), makes the cells it wrote the mark, and drops what does not
+      fit. There is no
       clipboard apart from the mark.
       Undo includes the mark: what each edit's record holds and what undo puts
       back (the cells, the mark) is settled here as the mark is built, as the

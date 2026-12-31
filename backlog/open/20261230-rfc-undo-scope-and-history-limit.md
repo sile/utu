@@ -3,9 +3,10 @@
 ## Summary
 
 Undo is not limited to the cells: it takes back what an edit to the mark
-changes as well. A mark changed by `Cut`, `Delete` or `Paste`, and the
-cells an edit writes (`Ink`, `Blank`, `Cut`, `Delete`, `Paste`), are all
-part of what undo takes back. The details of how each edit touches the mark
+changes as well. A mark changed by `Ink`, `Cut`, `Delete` or `Paste`, a
+mark change by a means of picking cells, and the cells an edit writes
+(`Ink`, `Blank`, `Cut`, `Delete`, `Paste`), are all part of what undo takes
+back. The details of how each edit touches the mark
 are settled with the mark in [20261230-rfc-mark](20261230-rfc-mark.md). The
 history keeps the last 1000 edits. This replaces what
 [20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md)
@@ -93,7 +94,7 @@ settled in [20261230-rfc-mark](20261230-rfc-mark.md).
 **No bound on the history.** A bound is a guess about how long a session
 runs, and an unbounded stack is simple, but it grows with every edit for the
 life of the process and is never freed. A grid editor session is long and
-`Ink` is cheap, so a bound is kept; 1000 is large enough that a long drawing
+an edit is cheap, so a bound is kept; 1000 is large enough that a long drawing
 session is entirely undoable and still bounds the memory to a fixed size.
 
 **The bound counts cells, not edits.** A `Cut` of fifty cells would cost

@@ -29,9 +29,9 @@ shapes a cut makes.
 
 This RFC also splits the toggle in two: `Space` writes ink and `Backspace`
 writes a blank cell. One key that flips a cell does not say what the next
-press writes, and with marking the two keys apply the same way to a whole
-mark: `Space` inks every marked cell and `Backspace` blanks every marked
-cell.
+press writes, and with marking the two keys act on the whole mark:
+`Space` fills every marked cell with ink and clears the mark, and
+`Backspace` fills every marked cell with blank and clears the mark too.
 
 The first cut's RFC listed undo, clipboard and marking as left out; this
 RFC adds undo, cancel, mark and cut and paste, without changing the rest of
@@ -47,7 +47,7 @@ Each edit is either immediate (`Space` inks the cell under the cursor,
 of cells (a **mark**), the second applies something to all of them at once.
 In the first cut `Space` is always immediate; with marking, `Space` and
 `Backspace` apply to the marked cells when there is a mark and to the cell
-under the cursor when there is not.
+under the cursor when there is not, and both `Ink` and `Blank` end the mark.
 
 In `utu edit` a sprite has no drawing modes (write, line, box, bucket), so the
 mark is built with the cursor alone in this cut: the mark action marks or
@@ -76,8 +76,8 @@ The actions, with their candidate keys kept until a separate RFC settles the
 bindings:
 
 ```text
-Ink                  write ink under the cursor, or in every marked cell
-Blank                write a blank under the cursor, or in every marked cell
+Ink                  fill every marked cell with ink and clear the mark, or write ink under the cursor
+Blank                fill every marked cell with blank and clear the mark, or write a blank under the cursor
 Mark                 a cell under the cursor: toggle it in the mark
 Undo                 put back what the last edit changed (cells, mark)
 Redo                 put the last undone edit back
@@ -90,10 +90,10 @@ Cancel               break off what is pending, return to a neutral state
 `Ink` and `Blank` replace the first cut's toggle: `Space` writes ink and
 `Backspace` writes a blank, so a drawing key says what pixel it writes. A
 cell that already holds the pixel is left alone, and the press is not
-recorded in the undo history. With a mark `Ink` and `Blank` write every
-marked cell in one edit, and the mark stays (delete clears it, and cancel
-clears it without an edit; cut and paste move it). The mark is part of what
-undo takes back (and so would a later edit like a flip); the history's
+recorded in the undo history. With a mark `Ink` and `Blank` fill every
+marked cell and clear the mark in one edit (delete and cancel clear it too,
+without the fill; cut and paste move it). The mark is part of what undo
+likewise takes back (and so would a later edit like a flip); the history's
 length is 1000 edits. Both are settled in
 [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
