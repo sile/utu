@@ -1,0 +1,205 @@
+# RFC: Mark tools — pick the marked cells with a line, a rectangle, a lasso or a bucket
+
+## Summary
+
+`utu edit` gains **mark tools**: ways of picking the cells of a mark that
+are more than one cell at a time. The first tools are a straight line
+between two points, a rectangle between two corners, a lasso that follows
+the cursor along a path, and a bucket that marks the connected region of
+one pixel colour that the cursor's cell belongs to. A tool is a mode the
+editor enters; while it is in a tool, the user sets the two ends (or walks
+the path, or points at a cell) with the cursor, and the tool adds those
+cells to the mark. The mark's core is in
+[20261230-rfc-mark](20261230-rfc-mark.md); this RFC settles the tools, not
+the keys, and not the shape edits of the mark.
+
+## Motivation
+
+[20261230-rfc-mark](20261230-rfc-mark.md) settles that a mark is a set of
+cells and leaves how the user picks the cells to its own RFCs. Today the
+only way to pick a cell is one press per cell, which is slow for a shape:
+
+- A user wants to move a long horizontal line of ink (a mouth, a hat brim)
+  one cell down. Marking sixteen cells one at a time is sixteen presses; a
+  straight-line tool picks them in two.
+- A user wants to cut a 6 by 4 block out of a sprite. A rectangle tool picks
+  the block in two corners.
+- A user wants to pick an irregular shape (an ear, a tail) whose cells do
+  not make a rectangle. A lasso lets the user walk the cursor around the
+  shape, and the tool marks the cells the path encloses.
+- A user wants to recolour everything inside an outline: the face inside
+  the head's ink line, the background around the sprite. A rectangle would
+  catch the outline too; a bucket marks the region of one pixel colour that
+  the cursor's cell belongs to, so the outline (another colour) bounds it.
+
+Each of these is the same mark as a scatter picked one press per cell; only
+the way the cells get into the mark differs.
+
+## Design
+
+### What a tool is
+
+A tool is a means of picking cells of the mark. It is a mode, a pending
+state in the sense of
+[20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md): the editor is in the
+tool until the tool finishes its pick, or until `Cancel` leaves it. The
+keys are the binding RFC's to settle, as the phase 2 RFC leaves them.
+
+A tool adds the cells it picks to the mark:
+
+- A line between two points marks every cell on the line between the two,
+  both ends included.
+- A rectangle between two corners marks every cell inside the rectangle,
+  both corners included.
+- A lasso marks every cell inside the path the cursor walked, as a closed
+  region: the path is closed from its last point back to its first.
+- A bucket marks every cell connected to the cursor's cell by cells of the
+  same pixel colour, the cursor's cell included; connected means sharing
+  an edge, not only a corner.
+
+A tool is a **pending state**: while the user is setting its points the
+selected cells are not yet in the mark, and `Cancel` drops the tool and
+leaves the mark as it was before the tool started. When the tool finishes
+its pick (the second point, the end of the lasso), its cells are added to
+the mark in one change, recorded in the undo history as one mark change
+with the mark before and after, as
+[20261230-rfc-mark](20261230-rfc-mark.md) settles.
+
+### The tools
+
+- **Line**: the first press sets one end, the second press sets the other,
+  and the tool finishes. The cursor moves between the two presses without
+  changing the mark.
+- **Rectangle**: the first press sets one corner, the second press sets the
+  opposite corner, and the tool finishes. Both corners and every cell
+  between them are marked.
+- **Lasso**: the user walks the cursor, each move adding a point to the path,
+  and finishes the lasso with a press; the path closes from the last point
+  back to the first, and the cells inside the path are marked.
+- **Bucket**: the cursor's cell is the seed, and the bucket finishes in one
+  press, marking the connected region of that cell's colour. The region
+  is bounded by the sprite's edge: a bucket on a blank cell of a sprite
+  whose background is blank marks the whole background around the sprite.
+  Which pixel colour a cell holds is read from the sprite, not from the
+  mark: the bucket is the one tool that looks at pixels.
+
+A tool with no points set, or a lasso of one point (the path closes to
+itself), marks nothing and records nothing, and says so on the message
+line. A bucket always has its seed, so it always picks at least that one
+cell. A tool pick with no cell inside it (a line that is a single cell)
+marks that one cell. A tool that picks cells already in the mark leaves the
+mark as it was and records nothing, as an edit that changes nothing does.
+
+A tool finishes the mode when it finishes its pick: the next press is a
+drawing key again, not a new pick. A user who wants another pick enters the
+tool again, or uses the mark's cell press for one cell.
+
+### Undo and the history
+
+A tool's pick is one mark change in the undo history: the mark before the
+tool and the mark after the pick, as one record. One `Undo` takes the
+picked cells back. The cursor moved during the pick is not an edit and is
+not recorded, as a cursor move is not recorded anywhere.
+
+### Structure
+
+- `edit_state.rs`: `EditState` gains the tool (a field that is none or one
+  of the tools, and the points the tool has taken so far, and for the
+  bucket the cell it was pointed at), and the tools pick their cells there.
+  The bucket's region search reads the sprite's cells. The pick is recorded the same way the other mark
+  changes are: the mark before and after, in one `UndoStep`.
+- `edit_action.rs`: the actions that enter a tool and set a point, and
+  `apply_action` applying them; `Cancel` leaves the tool. A tool's cursor
+  moves go through the same move actions as anywhere else, so the tool sees
+  them as cursor moves; where the path of a lasso is kept is the
+  implementation's to settle.
+- `edit_render.rs`: the legend gains the tools' rows; a preview of the
+  cells a tool would pick is not part of this cut.
+- `app.rs`: unchanged; the keys go through the same resolver.
+
+## Alternatives
+
+**The tools as immediate keys, without a mode.** Then a line could be one
+key press on a mark and a rectangle another. But a line and a rectangle
+need two points, and a lasso needs a path: the user has to be in the tool
+while setting them, and the tool is where the points are collected.
+
+**A tool that replaces the mark instead of adding to it.** Then a user
+who picks a line and then a rectangle would lose the line. A tool adds to
+the mark, and a user who wants a new mark clears it with `Cancel` or uses
+an edit that ends the mark.
+
+**A lasso that marks the cells the path touches, not the cells inside it.**
+Then a lasso along the edge of a shape would mark only the edge, which is
+the same as a rectangle around it; a user who walks around a shape means
+the cells inside the path.
+
+**A bucket that looks at marks instead of pixels.** A bucket is the point
+fill of a sprite editor: it grows over the cells of one colour. A bucket
+over the mark would be the complement test (a line close, a rectangle
+inside out), which is another tool, not this one.
+
+**A bucket that also grows over cells touching at a corner.** Then a
+bucket on a blank background would leak through the diagonal joins between
+the ink of an outline and mark the inside of the shape as well. Sharing an
+edge is the common crossing and stays inside the outline.
+
+## Open questions
+
+- Do the tools add to the mark or replace it? Expected answer: add, so
+  that several picks make one mark.
+- Does a tool stay in the mode after its pick, or finish the mode? Expected
+  answer: finishes, so that the next press is a drawing key again.
+- Is the lasso's path closed from its last point back to its first, or
+  left open? Expected answer: closed, so that a lasso that walks around a
+  shape encloses it.
+- Does a tool pick record the mark once or per cell? Expected answer: one
+  record per pick, as one `Ink` is one record.
+- A tool pick that adds no cell (a tool with no points, or a lasso of one
+  point) marks nothing: is it silent, or a message? Expected answer: a
+  message on the message line, as a key that does nothing says so
+  (`Paste` with no mark).
+- Is a bucket's region the cells of one colour sharing an edge, or also
+  those sharing only a corner? Expected answer: sharing an edge, so that a
+  blank background does not leak through a diagonal join in an outline.
+- Does a bucket finish the tool in one press at the cursor, or wait for a
+  second press to confirm? Expected answer: finishes in one press, as the
+  seed is already the cursor's cell and the tool has no second point to
+  take.
+
+## Outcome
+
+<!-- NOKORI_TODO: the one section written later, when `nokori close` moves
+this file. It stays empty while the RFC is open, this comment and all, and
+the comment is deleted in the same edit that writes the section -- which is
+the close, since `close` refuses a file whose outcome is still empty.
+
+The sections above are written before the item moves: by the time `nokori
+close` moves this file, they are written and their comments are gone.
+
+Those sections may be rewritten as long as the item is open, as often as the
+understanding changes. What they may not become is a description of work
+already done.
+
+Say whether the RFC was accepted or rejected, and why. When it is accepted,
+name the change that implements it, or the item that does, if the work happens
+somewhere else.
+
+To refer to another item, link it:
+[20261114-bug-empty-input](../closed/20261114-bug-empty-input.md). Link only an item
+that is already closed: never link one that is still open, not even as
+background. The rule is about this section and not the file: a closed item
+may not cite an open one, while an open item may cite either, so a section
+above this one may link an open item. Run `nokori explain references` for the
+paths and the rule.
+
+An accepted RFC can still be overturned later. Say so in the later item and
+cite this one; do not edit this file afterwards to follow it.
+
+Once this section is written, treat the file as closed: do not
+edit any part of it again, and append nothing later. If something turns up
+later, leave the file as it is and open a new item that cites this one and
+acts on it.
+
+Delete this comment in the same edit that writes the section, and commit both
+together with the move. -->
