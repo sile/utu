@@ -11,9 +11,11 @@ cells and the mark before and after.
 
 This RFC settles only the concept and these first modes. The mode is
 entered and left by a key of its own (for now `Tab`), with a mark required
-to enter it, and the status line shows the mode the editor is in; the
-legend shows the mode's row as an emoji. What direction the move steps in
-and the preview on the screen are left to a later RFC if they are wanted.
+to enter it; the legend is the mode's own, and the status line shows the
+mode the editor is in. The move is the editor's ordinary move keys
+(one cell per press, the cursor staying put on a key and moving with a
+click, which moves the mark by the same step). There is no preview. What
+direction each shape edit takes is left to a later RFC.
 
 ## Motivation
 
@@ -53,18 +55,21 @@ is no mode to be in without one.
 This RFC settles one mode and one kind of edit in it: the **shape edit**
 mode, where the user moves, flips or turns the marked cells. The key that
 enters the mode is `Tab` for now (the binding RFC settles whether to keep
-it), and the legend shows the mode's row as an emoji. The exact direction
-of each shape edit is left to a later RFC.
+it); the legend is the mode's own (see below). The exact direction of each
+shape edit is left to a later RFC.
 
 ### Shape edits
 
 A shape edit takes the marked cells as a shape and puts it down elsewhere,
 or the same place facing another way:
 
-- `Move` moves the marked cells by a step: the cells are lifted from where
-they were (set to `⬜`) and written at the offset. The shape keeps its
-orientation. The mark moves with it: it becomes the cells the shape was
-written at.
+- `Move` moves the marked cells by a step of one cell: the cells are lifted
+  from where they were (set to `⬜`) and written at the offset. The step is
+  the editor's ordinary move: the arrow keys and their like, one cell per
+  press, with the cursor staying where it is, and a click on a cell moving
+  the cursor there and the mark by the same distance. The shape keeps its
+  orientation. The mark moves with it: it becomes the cells the shape was
+  written at.
 - `Flip` mirrors the shape about its bounding box's middle: left to right
   or upside down. The cells stay where they are in the sprite, facing the
   other way. The mark becomes the flipped shape.
@@ -83,7 +88,16 @@ same shape. A shape edit does not end the mode: the mode is entered, a
 shape edit is made, and the editor stays in the mode on the new shape so
 the user can step it again. Pressing the mode's key (`Tab`) again, or
 `Cancel`, leaves the mode and returns the editor to its neutral state,
-where the drawing keys are themselves again.
+with the neutral editor's own keys and legend.
+
+### The mode's bindings and legend
+
+A mode has its own keys and its own legend: the shape edit mode resolves
+input against its own binding table and shows its own legend rows, rather
+than the neutral editor's rows with a few added. The keys of a mode are therefore a namespace of their own, and the
+legend of the editor is one legend per mode, not one list shared by all.
+The bottom row of the legend names the mode, and the status line shows the
+same name, so a user always sees which mode is on.
 
 ### Undo and the history
 
@@ -97,16 +111,20 @@ nothing, like `Cancel`'s work.
 ### Structure
 
 - `edit_state.rs`: `EditState` gains the mode (a field that is the neutral
-  state or the shape edit mode, an enum), and the shape edits `move_by`,
+  state or the shape edit, an enum), and the shape edits `move_by`,
   `flip`, `turn` there. The shape edits record the same way the other edit
-  methods do: cells, then the mark before and after.
-- `edit_action.rs`: the actions `EnterShapeEdit` (name to be settled),
-  `Move`, `Flip`, `Turn`; `apply_action` applies them and a `Cancel` leaves
-  the mode.
-- `edit_render.rs`: the legend gains the mode's row, an emoji row for now,
-  and the status line shows the mode the editor is in (nothing in the
-  neutral state); a preview is not part of this cut.
-- `app.rs`: unchanged; the keys go through the same resolver.
+  methods do: cells, then the mark before and after. Moving in the mode is
+  the ordinary cursor move: a key moves the mark without the cursor, a
+  click moves both.
+- `edit_action.rs`: the actions `ShapeEditEnter` (to enter and leave),
+  `Move`, `Flip`, `Turn`, resolved per mode as the search mode is; `apply_action`
+  applies them and a `Cancel` leaves the mode.
+- `edit_render.rs`: the legend is per mode (the shape edit mode has its own
+  legend rows, the bottom row naming the mode), and the status line shows
+  the mode the editor is in (nothing in the neutral state); there is no
+  preview.
+- `app.rs`: the keys go through the mode's resolver, as they do in the
+  neutral editor.
 
 ## Alternatives
 
@@ -118,8 +136,9 @@ and lets the user step a shape around before leaving it.
 
 **A mode that changes what every key does, as Vim's modes do.** Then the
 whole keyboard means something else in the mode, and a user who enters it by
-mistake cannot draw until they leave. The mode here is only for the shape
-edits of the mark; the drawing keys stay themselves.
+mistake cannot draw until they leave. The mode here carries only its own
+bindings for the shape edits; the neutral editor's keys and legend are not
+in it, and the mode has no drawing keys of its own.
 
 **A mode entered without a mark.** A mode that works on no shape is a mode
 that does nothing; requiring the mark makes entering it a clear step, and
@@ -138,10 +157,17 @@ write at a new place, as one edit.
   RFC decides whether `Tab` stays.
 - A shape edit does not end the mode: the editor stays in it on the new
   shape so the user can step it again. Pressing the mode's key (`Tab`)
-  again, or `Cancel`, leaves the mode and the drawing keys are themselves
-  again.
+  again, or `Cancel`, leaves the mode and returns the neutral editor with
+  its own keys and legend.
 - The status line shows the mode the editor is in, so the user sees at a
   glance that the mode is still on; the neutral state shows nothing there.
+- A mode has its own keys and its own legend, a namespace separate from the
+  neutral editor's: the legend is per mode, the bottom row names the mode,
+  and the status line shows the same name.
+- The move is the editor's ordinary move keys (one cell per press, the
+  cursor staying put on a key), except that a click moves the cursor too
+  and moves the mark by the same distance.
+- There is no preview of a shape edit on the screen.
 - The mark keeps the shape after a shape edit, so a second shape edit acts
   on the same shape.
 - Entering the mode with no mark does nothing and says so on the message
