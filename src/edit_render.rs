@@ -24,9 +24,25 @@ const BANDS_ROWS: usize = 2;
 /// The style of the status line: reverse video over the whole row.
 const STATUS_STYLE: tuinix::Style = tuinix::Style::new().reverse();
 
-/// The style of a marked cell: reverse video, so a marked cell shows the
-/// mark over the same `⬛`/`⬜` glyph.
+/// The style of a marked cell: reverse video, so the mark shows over the
+/// cell's own glyph.
 const MARK_STYLE: tuinix::Style = tuinix::Style::new().reverse();
+
+/// The style of the cursor cell: underlined, on top of the mark when the
+/// cell is marked too.
+const CURSOR_STYLE: tuinix::Style = tuinix::Style::new().underline();
+
+/// The style of a cell that is both marked and under the cursor: reverse
+/// video for the mark and an underline for the cursor.
+const MARKED_CURSOR_STYLE: tuinix::Style = tuinix::Style::new().reverse().underline();
+
+/// The glyph the cursor cell is drawn with when it holds ink: a red square,
+/// so the cursor shows as a change of colour rather than of style.
+const CURSOR_INK: char = '🟥';
+
+/// The glyph the cursor cell is drawn with when it holds a blank: a yellow
+/// square.
+const CURSOR_BLANK: char = '🟨';
 
 /// The legend rows in `kk`'s format, the bottom border last: one binding per
 /// row, a whole row as the user reads it, the left border `│` opening each
@@ -105,14 +121,16 @@ impl<'state> EditScreen<'state> {
     ///
     /// The sprite is centred rounding down where the space left over is odd.
     /// A cell is drawn as `⬛` (ink) or `⬜` (blank), two terminal columns
-    /// wide; a marked cell is drawn reversed with the same glyph. The cursor
-    /// is the terminal's cursor and sits over the cell as it is.
+    /// wide. The cursor cell is drawn with a coloured square (`🟥`/`🟨`) and
+    /// underlined, and a marked cell in reverse video; a cell that is both
+    /// keeps the cursor's square, in reverse video and underlined.
     fn paint_canvas(&self, frame: &mut tuinix::Frame) {
         let canvas = self.canvas_size();
         let origin = sprite_origin(self.state.size(), canvas);
         let marked: std::collections::BTreeSet<utul::Position> =
             self.state.marked().into_iter().collect();
-        let style = tuinix::Style::new();
+        let cursor = self.state.cursor();
+        let plain = tuinix::Style::new();
         for (y, line) in self.state.cells().lines().iter().enumerate() {
             let row = origin.row + y;
             if row >= canvas.rows {
@@ -120,18 +138,28 @@ impl<'state> EditScreen<'state> {
             }
             for (x, pixel) in line.pixels().iter().enumerate() {
                 let col = origin.col + x * CELL_WIDTH;
-                let glyph = match pixel {
-                    utul::SpritePixel::Ink => INK,
-                    utul::SpritePixel::Blank => BLANK,
-                };
                 let position = utul::Position {
                     x: i32::try_from(x).expect("the cell's column fits an i32"),
                     y: i32::try_from(y).expect("the cell's row fits an i32"),
                 };
-                let style = if marked.contains(&position) {
-                    MARK_STYLE
+                let is_marked = marked.contains(&position);
+                let is_cursor = cursor == position;
+                let style = match (is_marked, is_cursor) {
+                    (true, true) => MARKED_CURSOR_STYLE,
+                    (true, false) => MARK_STYLE,
+                    (false, true) => CURSOR_STYLE,
+                    (false, false) => plain,
+                };
+                let glyph = if is_cursor {
+                    match pixel {
+                        utul::SpritePixel::Ink => CURSOR_INK,
+                        utul::SpritePixel::Blank => CURSOR_BLANK,
+                    }
                 } else {
-                    style
+                    match pixel {
+                        utul::SpritePixel::Ink => INK,
+                        utul::SpritePixel::Blank => BLANK,
+                    }
                 };
                 let ch = tuinix::Char::new(glyph, CELL_WIDTH, style)
                     .expect("a cell glyph is not a control character");
@@ -251,7 +279,8 @@ impl<'state> EditScreen<'state> {
         let col = origin.col + cursor.x as usize * CELL_WIDTH;
         let position = tuinix::Position { row, col };
         let fits = position.row < canvas.rows && position.col + CELL_WIDTH <= canvas.cols;
-        fits.then_some(position)
+        let _ = fits;
+        None
     }
 
     /// The sprite cell under the screen position `at`, or `None` when the
