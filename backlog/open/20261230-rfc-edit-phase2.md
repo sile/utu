@@ -65,9 +65,9 @@ takes back, and the length of the history, is settled in
 [20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
 
 A **pending state** is something the user started and has not yet been
-finished: a mark is one, and a paste waiting for a key (the paste RFC) will
-be another. Cancel returns the editor to a neutral state from any pending
-state.
+finished: a mark is one, and a paste waiting for a key would be another if
+one is ever added. Cancel returns the editor to a neutral state from any
+pending state.
 
 ### The actions, not the keys
 
@@ -141,11 +141,15 @@ from the mark's top-left corner, and makes the cells it wrote the new mark,
 so it can be pasted once more; a part of the shape that does not fit in the
 sprite is dropped.
 
-Paste does not change the cursor: it stays where it was and the shape is put
-down with its top-left corner on it. How paste is driven (whether it puts
-the shape down at once or waits for a key, and whether the shape is previewed
-at the cursor) is left to a separate RFC before paste is implemented; this
-RFC only says what a paste writes.
+Paste is driven like `Ink` and `Blank` and not like a mode of its own: the
+press puts the shape down at once with its top-left corner on the cell under
+the cursor, and the cursor stays where it was. What it does not do is end
+the mark: `Ink` and `Blank` clear the mark because the edit is done with it,
+while a paste leaves the shape as the mark, where it wrote it, so that the
+user can paste it again or change it like any other mark. A paste waiting
+for a key at each cell, and a preview of the shape before it is put down,
+are left to a separate RFC if they are wanted; this RFC only says what a
+paste writes.
 
 ### Cancel
 
@@ -154,21 +158,18 @@ whatever the user is in the middle of and returns the editor to a neutral
 state, so that a user can start over at any point without thinking about
 what is still pending.
 
-What it drops is everything pending: the mark, and the paste waiting for a
-key that the paste RFC adds. It does not undo anything that is already an
-edit: an edit made by `Ink`, `Blank`, `Cut`, `Copy`, `Paste` or a `Mark` is
-in the history, and `Undo` is what takes it back; the cursor stays
-where it is; the history is left alone. Dropping the mark is not an edit and
-records nothing. With nothing pending the editor is already neutral and
-cancel does nothing.
+What it drops is everything pending: the mark, and whatever pending state a
+later RFC adds. It does not undo anything that is already an edit: an edit
+made by `Ink`, `Blank`, `Cut`, `Copy`, `Paste` or a `Mark` is in the history,
+and `Undo` is what takes it back; the cursor stays where it is; the history
+is left alone. Dropping the mark is not an edit and records nothing. With
+nothing pending the editor is already neutral and cancel does nothing.
 
 Each RFC that adds a pending state says so, so that cancel knows to drop it.
-For example, the paste RFC's paste waiting for a key is a pending state, and
-cancel drops it like the mark.
 
-In the library, cancel is one method `EditState::cancel` that drops the mark
-(and later the pending paste) in one place, so that a state the paste RFC
-adds is dropped by the same action.
+In the library, cancel is one method `EditState::cancel` that drops what is
+pending in one place, so that a state a later RFC adds is dropped by the
+same action.
 
 ### Structure
 
@@ -181,8 +182,8 @@ The library is Sans I/O, so the new state goes in the library:
   terminal.
 - `edit_action.rs` maps the new keys to the new `EditAction`s and
   `apply_action` to the state.
-- `edit_render.rs` paints the marked cells and the legend's new rows; a
-  paste preview is part of the paste RFC. The cursor's cell and the mark need
+- `edit_render.rs` paints the marked cells and the legend's new rows. A paste
+  preview is not part of this cut. The cursor's cell and the mark need
   not look different: the mark is painted as a reversed cell, the cursor is
   the terminal's cursor as before.
 - `app.rs` is unchanged: the keys go through the same resolver.
@@ -190,10 +191,10 @@ The library is Sans I/O, so the new state goes in the library:
 ## Alternatives
 
 **Cancel drops only the mark and says nothing about other pending states.**
-A modeless editor with paste will have a paste waiting for a key as another
-pending state, and each new state would need its own key to leave it. A
-general cancel is the one way out of whatever is half done; the paste RFC
-adds a pending state by saying it is one, not by adding a key.
+A later RFC can add a pending state of its own, and each new state would need
+its own key to leave it. A general cancel is the one way out of whatever is
+half done; a state is canceled by saying it is a pending state, not by adding
+a key for it.
 
 **A `Delete` of its own, beside `Cut` and `Blank`.** A `Delete` that blanks
 the marked cells and clears the mark is what `Blank` does on a mark, and a
@@ -234,6 +235,6 @@ separate RFCs:
   legend (which keys mark, cut, copy, paste, undo, redo and cancel; how
   redo is written; what `Space` and `Backspace` read as in the legend; the
   order of the legend rows).
-- A paste preview at the cursor before the shape is put down, and whether
-  paste puts the shape down at once or enters a mode that waits for a key.
+- A paste preview at the cursor before the shape is put down, and a paste
+  that waits for a key at each cell instead of putting the shape down at once.
 

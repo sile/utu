@@ -63,8 +63,8 @@ and that a record of cells alone is not enough.
 - An edit that changes nothing records nothing. A new edit clears the redo
 stack. Undo after a save moves the grid and brings the `*` back; redo
 marks the session dirty the same way.
-- `Cancel` drops what is pending (the mark, and later the paste waiting
-for a key) and is not an edit the user made, so nothing is recorded: an
+- `Cancel` drops what is pending (the mark, and whatever pending state a
+later RFC adds) and is not an edit the user made, so nothing is recorded: an
 edit is left to `Undo`, and cancelling a half-done mark is not undoing it.
 
 ### The history keeps 1000 edits

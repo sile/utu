@@ -76,8 +76,8 @@ key for it.
 - [ ] Add the mark to `edit_state.rs`: a mark is a set of `(x, y)` cells,
       and `mark()` toggles the cell under the cursor in it. Add `cut()`,
       `copy()`, `paste()`, `cancel()`, and `EditState::cancel` drops what
-      is pending (the mark for now, and the paste's pending state once the
-      paste RFC exists) in one place. `ink` and `blank` fill the marked
+      is pending (the mark for now, and whatever pending state a later RFC adds)
+      in one place. `ink` and `blank` fill the marked
       cells and clear the mark, as the mark RFC settles. `cut` blanks the
       marked cells and makes the cells that were ink the mark, in one edit;
       `copy` makes the cells that were ink the mark without changing a cell;
@@ -124,9 +124,9 @@ key for it.
 - The RFC's key bindings are candidates only; the binding RFC, not this plan,
   settles them. If it arrives with other keys the bindings in
   `edit_action.rs` and the legend rows change then, not here.
-- Paste's driving (immediate or a pending mode waiting for a key) and its
-  preview are left to the paste RFC by the RFC; this plan implements only what
-  a paste writes, putting the shape down at once at the cursor.
+- Paste is driven like `Ink` and `Blank`: the press puts the shape down at
+  once at the cursor and does not end the mark. A paste that waits for a key
+  at each cell, and a preview, are not part of this cut.
 - The history bound is settled in
   [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
   1000 edits. Undo includes the mark as the same RFC says; the details of
