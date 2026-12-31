@@ -170,6 +170,40 @@ fn a_zero_by_zero_sprite_leaves_the_canvas_empty() {
 }
 
 #[test]
+fn a_marked_cell_is_drawn_reversed_with_the_same_glyph() {
+    in_scratch(|| {
+        let path = write("mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        let size = tuinix::Size { rows: 6, cols: 10 };
+
+        state.mark();
+        let frame = utu::EditScreen::new(&state, size).frame();
+        // Top-left cell at (1, 3): the mark's cell is `⬛` in reverse video;
+        // the rest are `⬜` in no style.
+        let marked = frame
+            .chars()
+            .find(|(p, _)| p.row == 1 && p.col == 3)
+            .expect("the marked cell is painted")
+            .1;
+        assert_eq!(marked.value(), '⬛');
+        assert!(marked.style().reverse);
+        let plain = frame
+            .chars()
+            .find(|(p, _)| p.row == 1 && p.col == 5)
+            .expect("the unmarked cell is painted")
+            .1;
+        assert_eq!(plain.value(), '⬜');
+        assert!(!plain.style().reverse);
+
+        // The terminal cursor stays where it was, on a marked cell.
+        assert_eq!(
+            utu::EditScreen::new(&state, size).cursor(),
+            Some(tuinix::Position { row: 1, col: 3 })
+        );
+    });
+}
+
+#[test]
 fn the_cursor_position_follows_the_cell_in_the_centred_sprite() {
     in_scratch(|| {
         let path = write("cursor.json", TWO_BY_TWO);
@@ -291,6 +325,11 @@ const LEGEND_ROWS: &[&str] = &[
     "│f →",
     "│␣ ink",
     "│⌫ blank",
+    "│⏎ mark",
+    "│x cut",
+    "│c copy",
+    "│y paste",
+    "│^g cancel",
     "│u undo",
     "│^u redo",
     "│s save",
@@ -309,7 +348,7 @@ fn the_legend_is_drawn_in_the_top_right_corner() {
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         // A 24 by 40 screen: the canvas is 22 rows by 40 columns, and the
-        // legend 10 rows by 15 columns sits at its top-right corner, so its
+        // legend 15 rows by 15 columns sits at its top-right corner, so its
         // first row starts at column 40 - 15 = 25.
         let size = tuinix::Size { rows: 24, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
@@ -367,8 +406,8 @@ fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
         let path = write("no_legend.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // The legend is 10 rows by 15 columns: a 9-row screen is too short.
-        let size = tuinix::Size { rows: 9, cols: 20 };
+        // The legend is 15 rows by 15 columns: a 14-row screen is too short.
+        let size = tuinix::Size { rows: 14, cols: 20 };
         let frame = utu::EditScreen::new(&state, size).frame();
         assert!(
             !frame
@@ -425,17 +464,17 @@ fn the_legend_leaves_the_status_line_and_message_line_alone() {
         let path = write("legend_lines.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // 14 rows hold the 10-row legend and the 2 lower bands: the legend
-        // paints rows 0..10, the status line is row 12, the message line row
-        // 13.
-        let size = tuinix::Size { rows: 14, cols: 40 };
+        // 19 rows hold the 15-row legend and the 2 lower bands: the legend
+        // paints rows 0..15, the status line is row 17, the message line row
+        // 18.
+        let size = tuinix::Size { rows: 19, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
-        let status: String = row_cells(&frame, 12).into_iter().map(|(_, c)| c).collect();
+        let status: String = row_cells(&frame, 17).into_iter().map(|(_, c)| c).collect();
         assert!(
             status.starts_with("[legend_lines.json:1:1] dot"),
             "{status:?}"
         );
-        assert!(row_cells(&frame, 13).iter().all(|(_, c)| *c == ' '));
+        assert!(row_cells(&frame, 18).iter().all(|(_, c)| *c == ' '));
     });
 }
 

@@ -24,6 +24,10 @@ const BANDS_ROWS: usize = 2;
 /// The style of the status line: reverse video over the whole row.
 const STATUS_STYLE: tuinix::Style = tuinix::Style::new().reverse();
 
+/// The style of a marked cell: reverse video, so a marked cell shows the
+/// mark over the same `⬛`/`⬜` glyph.
+const MARK_STYLE: tuinix::Style = tuinix::Style::new().reverse();
+
 /// The legend rows in `kk`'s format, the bottom border last: one binding per
 /// row, a whole row as the user reads it, the left border `│` opening each
 /// binding row and the corner `└` the bottom border with `Esc` in it. Only
@@ -37,6 +41,11 @@ const LEGEND: &[&str] = &[
     "│f →",
     "│␣ ink",
     "│⌫ blank",
+    "│⏎ mark",
+    "│x cut",
+    "│c copy",
+    "│y paste",
+    "│^g cancel",
     "│u undo",
     "│^u redo",
     "│s save",
@@ -96,10 +105,13 @@ impl<'state> EditScreen<'state> {
     ///
     /// The sprite is centred rounding down where the space left over is odd.
     /// A cell is drawn as `⬛` (ink) or `⬜` (blank), two terminal columns
-    /// wide.
+    /// wide; a marked cell is drawn reversed with the same glyph. The cursor
+    /// is the terminal's cursor and sits over the cell as it is.
     fn paint_canvas(&self, frame: &mut tuinix::Frame) {
         let canvas = self.canvas_size();
         let origin = sprite_origin(self.state.size(), canvas);
+        let marked: std::collections::BTreeSet<utul::Position> =
+            self.state.marked().into_iter().collect();
         let style = tuinix::Style::new();
         for (y, line) in self.state.cells().lines().iter().enumerate() {
             let row = origin.row + y;
@@ -111,6 +123,15 @@ impl<'state> EditScreen<'state> {
                 let glyph = match pixel {
                     utul::SpritePixel::Ink => INK,
                     utul::SpritePixel::Blank => BLANK,
+                };
+                let position = utul::Position {
+                    x: i32::try_from(x).expect("the cell's column fits an i32"),
+                    y: i32::try_from(y).expect("the cell's row fits an i32"),
+                };
+                let style = if marked.contains(&position) {
+                    MARK_STYLE
+                } else {
+                    style
                 };
                 let ch = tuinix::Char::new(glyph, CELL_WIDTH, style)
                     .expect("a cell glyph is not a control character");
