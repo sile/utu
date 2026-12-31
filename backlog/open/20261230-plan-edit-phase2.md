@@ -7,7 +7,7 @@ basics the phase 2 RFC settles: `Space` writes ink and `Backspace` writes a
 blank cell (replacing the toggle), `Ink` and `Blank` fill the marked cells
 and clear the mark, the cells can be marked with a scatter (the mark key is
 not yet decided; the RFC's candidate is used for now),
-`Cut`/`Delete`/`Paste` work on the mark (there is no clipboard apart from
+`Cut`/`Paste` work on the mark (there is no clipboard apart from
 it),
 undo/redo record every edit, and `Cancel` (as Emacs's `C-g`) drops whatever
 is pending and returns to a neutral state. The RFC is
@@ -18,15 +18,16 @@ settled here, as the implementation goes.
 The design is the RFC's. The key bindings and legend notation are left to a
 separate RFC by the RFC itself; until that arrives, the candidate keys the
 RFC names (`;` mark — a candidate only, not a decision that the mark key is
-`;` — `x` cut, `d` delete, `y` paste, `u` undo, `C-u` redo, `g` cancel) are
+`;` — `x` cut, `y` paste, `u` undo, `C-u` redo, `g` cancel) are
 used for the new actions, so the first cut's legend rows
 change to the new keys and the binding RFC decides whether to keep them.
 Quitting is `Ctrl-C` alone: `q` is a plain letter one mistyped key away from
 the letters the editor now uses, and a stray `q` would lose unsaved edits
 with no prompt, so `q` stops resolving and leaves the legend. That is settled
-here, not left to the binding RFC. The RFC's `Delete` blanks the marked
-cells, so with nothing marked it does nothing; the plan keeps that and does
-not give `Delete` another meaning.
+here, not left to the binding RFC. The RFC has no `Delete`: blanking the
+marked cells and leaving no mark is `Blank`, and lifting the ink cells into
+the mark is `Cut`, so the plan implements neither a `Delete` action nor a
+key for it.
 
 ## Steps
 
@@ -74,12 +75,12 @@ not give `Delete` another meaning.
       rows by 15 columns.
 - [ ] Add the mark to `edit_state.rs`: a mark is a set of `(x, y)` cells,
       and `mark()` toggles the cell under the cursor in it. Add `cut()`,
-      `delete()`, `paste()`, `cancel()`, and `EditState::cancel` drops what
+      `paste()`, `cancel()`, and `EditState::cancel` drops what
       is pending (the mark for now, and the paste's pending state once the
       paste RFC exists) in one place. `ink` and `blank` fill the marked
       cells and clear the mark, as the mark RFC settles. `cut` blanks the
       marked cells and makes the cells that were ink the mark, in one edit;
-      `delete` blanks them and clears the mark; `paste` writes the shape of
+      `paste` writes the shape of
       the mark at the cursor (its top-left corner on the cursor, the cursor
       not moving), makes the cells it wrote the mark, and drops what does not
       fit. There is no
@@ -89,30 +90,29 @@ not give `Delete` another meaning.
       undo RFC leaves it to the mark's implementation; `cancel` records
       nothing.
       Tests cover a scatter mark, marking the same cell twice unmarking it,
-      cut/delete/cancel, paste at the cursor and at the bottom-right corner
+      cut/cancel, paste at the cursor and at the bottom-right corner
       with the overflow dropped, paste making the written cells the mark so a
       second paste writes the same shape, and undo of a mark change and of
-      cut/delete/paste putting the mark back.
+      cut/paste putting the mark back.
 - [ ] Add the remaining new actions to `edit_action.rs`: `Mark`, `Cut`,
-      `Delete`, `Paste`, `Cancel`, and `apply_action` applying them (`Undo`
+      `Paste`, `Cancel`, and `apply_action` applying them (`Undo`
       and `Redo` are already bound).
       The candidate keys of the RFC (`;` for mark as a candidate only, `x`
-      cut, `d` delete, `y` paste, `g` cancel) are
+      cut, `y` paste, `g` cancel) are
       resolved until the binding RFC, which settles the mark key; the plan
       does not decide that it is `;`;
-      `delete` with nothing marked does nothing (it is the mark that `delete`
-      blanks), and `cancel` with nothing pending does nothing. Tests resolve
+      `cancel` with nothing pending does nothing. Tests resolve
       each key and check the state after each action.
 - [ ] Paint the mark in `edit_render.rs`: a marked cell is drawn as a
       reversed cell, the cursor stays the terminal's cursor as the RFC says,
       and the legend's rows are updated to the new keys (`␣ ink` and
-      `⌫ blank` are already in from the undo step; the mark, cut, delete,
-      paste and cancel rows are added). How the new rows are spelled and
+      `⌫ blank` are already in from the undo step; the mark, cut, paste and
+      cancel rows are added). How the new rows are spelled and
       ordered is settled here; the binding RFC is left to change it. Tests
       compare the reversed mark cell and the legend rows.
 - [ ] Check the whole thing by hand against `doodles/cat.json` and
       `doodles/suicame.json` in a terminal: ink/blank, mark a scatter, cut and
-      paste, delete, undo/redo through a save, cancel a mark, the legend, and
+      paste, undo/redo through a save, cancel a mark, the legend, and
       that `q` does nothing and `Ctrl-C` quits. Run `cargo fmt --check`,
       `cargo clippy --all-targets`, `cargo test` and the rustdoc warnings
       check.
