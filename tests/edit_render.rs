@@ -396,6 +396,7 @@ const LEGEND_ROWS: &[&str] = &[
     "│␣ ink",
     "│⌫ blank",
     "│⏎ mark",
+    "│⇥ transform",
     "│x cut",
     "│c copy",
     "│y paste",
@@ -408,7 +409,7 @@ const LEGEND_ROWS: &[&str] = &[
 ];
 
 /// The columns the legend's widest row covers, in terminal columns: the
-/// bottom border (`└──── Esc ─────`) is 15.
+/// `│⇥ transform` row is 13, the bottom border's 15 is the widest.
 const LEGEND_WIDTH: usize = 15;
 
 #[test]
@@ -418,7 +419,7 @@ fn the_legend_is_drawn_in_the_top_right_corner() {
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         // A 24 by 40 screen: the canvas is 22 rows by 40 columns, and the
-        // legend 15 rows by 15 columns sits at its top-right corner, so its
+        // legend 16 rows by 15 columns sits at its top-right corner, so its
         // first row starts at column 40 - 15 = 25.
         let size = tuinix::Size { rows: 24, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
@@ -459,15 +460,21 @@ fn the_transform_mode_has_its_own_legend() {
 
         let size = tuinix::Size { rows: 24, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
-        // The transform legend is 12 rows with the same 15-column bottom
+        // The transform legend is 13 rows with the same 15-column bottom
         // border `└──── Esc ─────` as the neutral editor's, at column
-        // 40 - 15 = 25.
+        // 40 - 15 = 25. Its last binding row is `│⇥ leave`.
         let text: String = frame
+            .chars()
+            .filter(|(p, _)| p.row == 12 && p.col >= 25)
+            .map(|(_, c)| c.value())
+            .collect();
+        assert_eq!(text.trim_end(), "└──── Esc ─────", "{text:?}");
+        let row: String = frame
             .chars()
             .filter(|(p, _)| p.row == 11 && p.col >= 25)
             .map(|(_, c)| c.value())
             .collect();
-        assert_eq!(text.trim_end(), "└──── Esc ─────", "{text:?}");
+        assert_eq!(row.trim_end(), "│⇥ leave", "{row:?}");
     });
 }
 
@@ -523,8 +530,8 @@ fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
         let path = write("no_legend.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // The legend is 15 rows by 15 columns: a 14-row screen is too short.
-        let size = tuinix::Size { rows: 14, cols: 20 };
+        // The legend is 16 rows by 15 columns: a 15-row screen is too short.
+        let size = tuinix::Size { rows: 15, cols: 20 };
         let frame = utu::EditScreen::new(&state, size).frame();
         assert!(
             !frame
@@ -540,7 +547,7 @@ fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
         );
 
         // A 14-column screen is too narrow.
-        let size = tuinix::Size { rows: 20, cols: 14 };
+        let size = tuinix::Size { rows: 21, cols: 14 };
         let frame = utu::EditScreen::new(&state, size).frame();
         assert!(
             !frame
@@ -581,17 +588,17 @@ fn the_legend_leaves_the_status_line_and_message_line_alone() {
         let path = write("legend_lines.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // 19 rows hold the 15-row legend and the 2 lower bands: the legend
-        // paints rows 0..15, the status line is row 17, the message line row
-        // 18.
-        let size = tuinix::Size { rows: 19, cols: 40 };
+        // 20 rows hold the 16-row legend and the 2 lower bands: the legend
+        // paints rows 0..16, the status line is row 18, the message line row
+        // 19.
+        let size = tuinix::Size { rows: 20, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
-        let status: String = row_cells(&frame, 17).into_iter().map(|(_, c)| c).collect();
+        let status: String = row_cells(&frame, 18).into_iter().map(|(_, c)| c).collect();
         assert!(
             status.starts_with("[legend_lines.json:1:1] dot"),
             "{status:?}"
         );
-        assert!(row_cells(&frame, 18).iter().all(|(_, c)| *c == ' '));
+        assert!(row_cells(&frame, 19).iter().all(|(_, c)| *c == ' '));
     });
 }
 

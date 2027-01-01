@@ -56,6 +56,7 @@ const LEGEND: &[&str] = &[
     "│␣ ink",
     "│⌫ blank",
     "│⏎ mark",
+    "│⇥ transform",
     "│x cut",
     "│c copy",
     "│y paste",
@@ -82,6 +83,7 @@ const TRANSFORM_LEGEND: &[&str] = &[
     "│u undo",
     "│^u redo",
     "│^c quit",
+    "│⇥ leave",
     "└──── Esc ─────",
 ];
 

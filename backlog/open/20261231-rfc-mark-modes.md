@@ -100,9 +100,11 @@ input against its own binding table and shows its own legend rows, rather
 than the neutral editor's rows with a few added. The keys of a mode are
 therefore a namespace of their own, and the legend of the editor is one
 legend per mode, not one list shared by all. The bottom row of the legend
-keeps `Esc` as the neutral editor's does, and the status line shows the
-mode's name, so a user always sees which mode is on. The name of the mode
-is `transform`.
+keeps `Esc` as the neutral editor's does, the neutral legend shows the key
+that enters the mode (`⇥ transform`) and the mode's legend shows the key
+that leaves it (`⇥ leave`), and the status line shows the mode's name, so
+a user always sees which mode is on and how to leave it. The name of the
+mode is `transform`.
 
 The mode's binding table is defined on its own, key by key, rather than
 inheriting the neutral editor's and adding to it. The few keys that have
