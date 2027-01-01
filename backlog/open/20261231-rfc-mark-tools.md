@@ -60,9 +60,12 @@ switches to another tool with a key. There is no neutral state without a
 tool, and no step of entering or leaving a tool; switching replaces the
 active tool. A mode (the transform mode of
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md), and any later mode)
-has no tools: a tool is a thing of the neutral state, not of a mode. Which
-tool is the default active one, and the keys that switch, are settled where
-the tools are implemented; this RFC settles the tools, not the keys.
+has no tools: a tool is a thing of the neutral state, not of a mode. The
+tool that is active by default is `Point`, which is the cell press the mark
+already has; the keys that switch between tools are the digits `0` to `5`,
+which pick `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket` in
+that order. The keys are settled where the tools are implemented; this RFC
+settles the tools, not the keys.
 
 A tool is not a **mode**. A mode, as
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md) settles it, has its own
@@ -162,7 +165,9 @@ points so far and leaves the mark as it was before the pick started, as
 `Cancel` does: a pick's points belong to the tool that took them. The
 editor is then in the new tool with an empty pick, and the next `Enter` or
 click starts a new pick there. Switching the tool records nothing, as
-entering or leaving the mode does not.
+entering or leaving the mode does not. A switch that dropped a pick says
+so on the message line, as a pick that marks nothing does; a switch with
+no pick in progress says nothing.
 
 ### Undo and the history
 
@@ -236,37 +241,6 @@ inside out), which is another tool, not this one.
 bucket on a blank background would leak through the diagonal joins between
 the ink of an outline and mark the inside of the shape as well. Sharing an
 edge is the common crossing and stays inside the outline.
-
-## Open questions
-
-- Do the tools add to the mark or replace it? Expected answer: add, so
-  that several picks make one mark.
-- Which tool is the active one by default, and how does the user switch
-  to another? Expected answer: a tool is always active and the switch is a
-  key; the default and the keys are settled where each tool is implemented.
-- Is the lasso's path closed from its last point back to its first, or
-  left open? Expected answer: closed, so that a lasso that walks around a
-  shape encloses it.
-- Does a tool pick record the mark once or per cell? Expected answer: one
-  record per pick, as one `Ink` is one record.
-- A tool pick that adds no cell (a tool with no points, or a lasso of one
-  point) marks nothing: is it silent, or a message? Expected answer: a
-  message on the message line, as a key that does nothing says so
-  (`Paste` with no mark).
-- Is a bucket's region the cells of one colour sharing an edge, or also
-  those sharing only a corner? Expected answer: sharing an edge, so that a
-  blank background does not leak through a diagonal join in an outline.
-- Does a bucket finish the pick in one press at the cursor, or wait for a
-  second press to confirm? Expected answer: finishes in one press, as the
-  seed is already the cursor's cell and the bucket has no second point to
-  take.
-- Is a click a cursor move only, or the same as `Enter` on the clicked
-  cell? Expected answer: the same as `Enter`; the click moves the cursor
-  there and the tool's press acts on that cell.
-- What happens to a pick in progress when the user switches the active
-  tool? Expected answer: the points are dropped as `Cancel` drops them, the
-  mark stays as it was before the pick, and the new tool starts with an
-  empty pick.
 
 ## Outcome
 
