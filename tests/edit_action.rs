@@ -6,6 +6,8 @@ use std::sync::Mutex;
 
 use tuinix::{Input, KeyCode, KeyInput, MouseInput, MouseInputKind, Position};
 
+use utu::{EditAction, NeutralAction, TransformAction};
+
 /// `EditState::open` reads the document from the current directory; the
 /// tests run one at a time with the directory switched, as in
 /// `tests/edit_state.rs`.
@@ -58,19 +60,19 @@ fn ctrl(c: char) -> Input {
 fn the_arrows_move_the_cursor() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Up)),
-        Some(utu::EditAction::MoveUp)
+        Some(EditAction::Neutral(NeutralAction::MoveUp))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Down)),
-        Some(utu::EditAction::MoveDown)
+        Some(EditAction::Neutral(NeutralAction::MoveDown))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Left)),
-        Some(utu::EditAction::MoveLeft)
+        Some(EditAction::Neutral(NeutralAction::MoveLeft))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Right)),
-        Some(utu::EditAction::MoveRight)
+        Some(EditAction::Neutral(NeutralAction::MoveRight))
     );
 }
 
@@ -78,19 +80,19 @@ fn the_arrows_move_the_cursor() {
 fn the_emacs_letters_move_the_cursor_without_ctrl() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('p'))),
-        Some(utu::EditAction::MoveUp)
+        Some(EditAction::Neutral(NeutralAction::MoveUp))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('n'))),
-        Some(utu::EditAction::MoveDown)
+        Some(EditAction::Neutral(NeutralAction::MoveDown))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('b'))),
-        Some(utu::EditAction::MoveLeft)
+        Some(EditAction::Neutral(NeutralAction::MoveLeft))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('f'))),
-        Some(utu::EditAction::MoveRight)
+        Some(EditAction::Neutral(NeutralAction::MoveRight))
     );
 }
 
@@ -98,23 +100,23 @@ fn the_emacs_letters_move_the_cursor_without_ctrl() {
 fn space_inks_backspace_blanks_s_saves_esc_toggles_the_legend_and_ctrl_c_quits() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char(' '))),
-        Some(utu::EditAction::Ink)
+        Some(EditAction::Neutral(NeutralAction::Ink))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Backspace)),
-        Some(utu::EditAction::Blank)
+        Some(EditAction::Neutral(NeutralAction::Blank))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('s'))),
-        Some(utu::EditAction::Save)
+        Some(EditAction::Neutral(NeutralAction::Save))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Escape)),
-        Some(utu::EditAction::ToggleLegend)
+        Some(EditAction::Neutral(NeutralAction::ToggleLegend))
     );
     assert_eq!(
         utu::action_for_input(&ctrl('c')),
-        Some(utu::EditAction::CtrlC)
+        Some(EditAction::Neutral(NeutralAction::CtrlC))
     );
 }
 
@@ -122,11 +124,11 @@ fn space_inks_backspace_blanks_s_saves_esc_toggles_the_legend_and_ctrl_c_quits()
 fn u_undoes_and_ctrl_u_redoes() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('u'))),
-        Some(utu::EditAction::Undo)
+        Some(EditAction::Neutral(NeutralAction::Undo))
     );
     assert_eq!(
         utu::action_for_input(&ctrl('u')),
-        Some(utu::EditAction::Redo)
+        Some(EditAction::Neutral(NeutralAction::Redo))
     );
 }
 
@@ -134,31 +136,31 @@ fn u_undoes_and_ctrl_u_redoes() {
 fn enter_marks_x_cuts_c_copies_y_pastes_and_ctrl_g_cancels() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Enter)),
-        Some(utu::EditAction::Mark)
+        Some(EditAction::Neutral(NeutralAction::Mark))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('x'))),
-        Some(utu::EditAction::Cut)
+        Some(EditAction::Neutral(NeutralAction::Cut))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('c'))),
-        Some(utu::EditAction::Copy)
+        Some(EditAction::Neutral(NeutralAction::Copy))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('y'))),
-        Some(utu::EditAction::Paste)
+        Some(EditAction::Neutral(NeutralAction::Paste))
     );
     assert_eq!(
         utu::action_for_input(&ctrl('g')),
-        Some(utu::EditAction::Cancel)
+        Some(EditAction::Neutral(NeutralAction::Cancel))
     );
 }
 
 #[test]
-fn tab_toggles_the_transform_mode() {
+fn tab_enters_the_transform_mode() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Tab)),
-        Some(utu::EditAction::TransformToggle)
+        Some(EditAction::Neutral(NeutralAction::TransformToggle))
     );
 }
 
@@ -202,29 +204,99 @@ fn mouse_input_gives_none() {
 }
 
 #[test]
+fn the_transform_mode_resolves_its_own_keys() {
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Up)),
+        Some(EditAction::Transform(TransformAction::MoveUp))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('h'))),
+        Some(EditAction::Transform(TransformAction::FlipHorizontal))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('v'))),
+        Some(EditAction::Transform(TransformAction::FlipVertical))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('r'))),
+        Some(EditAction::Transform(TransformAction::Turn))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Tab)),
+        Some(EditAction::Transform(TransformAction::TransformToggle))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&ctrl('g')),
+        Some(EditAction::Transform(TransformAction::Cancel))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('u'))),
+        Some(EditAction::Transform(TransformAction::Undo))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&ctrl('u')),
+        Some(EditAction::Transform(TransformAction::Redo))
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&ctrl('c')),
+        Some(EditAction::Transform(TransformAction::CtrlC))
+    );
+}
+
+#[test]
+fn the_transform_mode_does_not_bind_the_neutral_editing_keys() {
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char(' '))),
+        None
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Backspace)),
+        None
+    );
+    assert_eq!(utu::transform_action_for_input(&key(KeyCode::Enter)), None);
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('x'))),
+        None
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('c'))),
+        None
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('y'))),
+        None
+    );
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('s'))),
+        None
+    );
+    assert_eq!(utu::transform_action_for_input(&key(KeyCode::Escape)), None);
+}
+
+#[test]
 fn applying_actions_moves_and_writes_the_state() {
     in_scratch(|| {
         let path = write("apply.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        utu::apply_action(&mut state, utu::EditAction::MoveRight);
-        utu::apply_action(&mut state, utu::EditAction::MoveDown);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::MoveRight));
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::MoveDown));
         assert_eq!(state.cursor(), utul::Position { x: 1, y: 1 });
 
         utu::apply_action(
             &mut state,
-            utu::EditAction::CursorTo(utul::Position { x: 0, y: 9 }),
+            EditAction::Neutral(NeutralAction::CursorTo(utul::Position { x: 0, y: 9 })),
         );
         assert_eq!(state.cursor(), utul::Position { x: 0, y: 1 });
 
-        utu::apply_action(&mut state, utu::EditAction::Ink);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Ink));
         assert!(state.is_dirty());
         assert_eq!(
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Ink, utul::SpritePixel::Blank]
         );
 
-        utu::apply_action(&mut state, utu::EditAction::Blank);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Blank));
         assert_eq!(
             state.cells().lines()[1].pixels(),
             [utul::SpritePixel::Blank, utul::SpritePixel::Blank]
@@ -238,16 +310,16 @@ fn applying_undo_and_redo_walks_the_history() {
         let path = write("undo.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        utu::apply_action(&mut state, utu::EditAction::Blank);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Blank));
         assert_eq!(
             state.cells().lines()[0].pixels()[0],
             utul::SpritePixel::Blank
         );
 
-        utu::apply_action(&mut state, utu::EditAction::Undo);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Undo));
         assert_eq!(state.cells().lines()[0].pixels()[0], utul::SpritePixel::Ink);
 
-        utu::apply_action(&mut state, utu::EditAction::Redo);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Redo));
         assert_eq!(
             state.cells().lines()[0].pixels()[0],
             utul::SpritePixel::Blank
@@ -261,32 +333,32 @@ fn applying_mark_cut_copy_paste_and_cancel_acts_on_the_mark() {
         let path = write("mark_actions.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        utu::apply_action(&mut state, utu::EditAction::Mark);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
         assert_eq!(state.marked(), [utul::Position::ORIGIN]);
 
-        utu::apply_action(&mut state, utu::EditAction::Cancel);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Cancel));
         assert!(state.marked().is_empty());
 
-        utu::apply_action(&mut state, utu::EditAction::Mark);
-        utu::apply_action(&mut state, utu::EditAction::Copy);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Copy));
         assert_eq!(state.marked(), [utul::Position::ORIGIN]);
 
         utu::apply_action(
             &mut state,
-            utu::EditAction::CursorTo(utul::Position { x: 1, y: 1 }),
+            EditAction::Neutral(NeutralAction::CursorTo(utul::Position { x: 1, y: 1 })),
         );
-        utu::apply_action(&mut state, utu::EditAction::Paste);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Paste));
         assert_eq!(state.marked(), [utul::Position { x: 1, y: 1 }]);
         assert_eq!(state.cells().lines()[1].pixels()[1], utul::SpritePixel::Ink);
 
-        utu::apply_action(&mut state, utu::EditAction::Cut);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Cut));
         assert_eq!(state.marked(), [utul::Position { x: 1, y: 1 }]);
         assert_eq!(
             state.cells().lines()[1].pixels()[1],
             utul::SpritePixel::Blank
         );
 
-        utu::apply_action(&mut state, utu::EditAction::Copy);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Copy));
         assert!(state.marked().is_empty());
     });
 }
@@ -297,15 +369,43 @@ fn applying_transform_toggle_enters_and_leaves_the_mode() {
         let path = write("transform_toggle.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        utu::apply_action(&mut state, utu::EditAction::TransformToggle);
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::TransformToggle),
+        );
         assert_eq!(state.mode(), utu::Mode::Neutral);
 
-        utu::apply_action(&mut state, utu::EditAction::Mark);
-        utu::apply_action(&mut state, utu::EditAction::TransformToggle);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::TransformToggle),
+        );
         assert_eq!(state.mode(), utu::Mode::Transform);
 
-        utu::apply_action(&mut state, utu::EditAction::Cancel);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Cancel));
         assert_eq!(state.mode(), utu::Mode::Neutral);
+    });
+}
+
+#[test]
+fn applying_a_transform_move_moves_the_mark() {
+    in_scratch(|| {
+        let path = write("transform_move.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::TransformToggle),
+        );
+
+        utu::apply_action(
+            &mut state,
+            EditAction::Transform(TransformAction::MoveRight),
+        );
+
+        assert_eq!(state.cursor(), utul::Position::ORIGIN);
+        assert_eq!(state.marked(), [utul::Position { x: 1, y: 0 }]);
     });
 }
 
@@ -315,8 +415,9 @@ fn applying_a_save_or_ctrl_c_leaves_the_state_alone() {
         let path = write("leave.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        utu::apply_action(&mut state, utu::EditAction::Save);
-        utu::apply_action(&mut state, utu::EditAction::CtrlC);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Save));
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::CtrlC));
+        utu::apply_action(&mut state, EditAction::Transform(TransformAction::CtrlC));
 
         assert_eq!(state.cursor(), utul::Position::ORIGIN);
         assert!(!state.is_dirty());
@@ -330,10 +431,10 @@ fn applying_toggle_legend_flips_the_legend_back_and_forth() {
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
         assert!(state.is_legend_visible());
 
-        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::ToggleLegend));
         assert!(!state.is_legend_visible());
 
-        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::ToggleLegend));
         assert!(state.is_legend_visible());
     });
 }

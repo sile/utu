@@ -1017,7 +1017,7 @@ fn the_transform_mode_moves_the_mark_and_leaves_the_cursor() {
         state.toggle_transform();
         assert_eq!(state.mode(), utu::Mode::Transform);
 
-        state.move_right();
+        state.move_by(position(1, 0));
 
         assert_eq!(state.cursor(), position(0, 0), "the cursor stays put");
         assert_eq!(state.marked(), vec![position(1, 0)]);
@@ -1059,7 +1059,7 @@ fn undo_and_redo_of_a_move_take_the_mark_back_and_in() {
 
         state.mark();
         state.toggle_transform();
-        state.move_down();
+        state.move_by(position(0, 1));
         assert_eq!(state.marked(), vec![position(0, 1)]);
 
         state.undo();

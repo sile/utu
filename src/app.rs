@@ -139,33 +139,61 @@ impl App {
             self.handle_mouse(mouse);
             return;
         }
-        let Some(action) = utu::action_for_input(&input) else {
-            return;
-        };
+        match self.state.mode() {
+            utu::Mode::Neutral => {
+                if let Some(action) = utu::action_for_input(&input) {
+                    self.handle_neutral_action(action);
+                }
+            }
+            utu::Mode::Transform => {
+                if let Some(action) = utu::transform_action_for_input(&input) {
+                    self.handle_action(action);
+                }
+            }
+        }
+    }
+
+    /// Carries out a neutral editor's action: the keys that need the
+    /// terminal or the file (`CtrlC`, `Save`), undo and redo with their
+    /// message, and a `TransformToggle` that says why it did nothing when
+    /// there is no mark to enter the mode on.
+    fn handle_neutral_action(&mut self, action: utu::EditAction) {
         match action {
-            utu::EditAction::CtrlC => self.exit = true,
-            utu::EditAction::Save => self.save(),
-            utu::EditAction::Undo => {
-                utu::apply_action(&mut self.state, action);
-                self.message = Some(history_message(&self.state, "undo"));
-            }
-            utu::EditAction::Redo => {
-                utu::apply_action(&mut self.state, action);
-                self.message = Some(history_message(&self.state, "redo"));
-            }
-            utu::EditAction::TransformToggle => {
+            utu::EditAction::Neutral(utu::NeutralAction::CtrlC) => self.exit = true,
+            utu::EditAction::Neutral(utu::NeutralAction::Save) => self.save(),
+            utu::EditAction::Neutral(utu::NeutralAction::TransformToggle) => {
                 // Entering needs a mark; with none the key does nothing and
                 // says why, as `Cut` and `Paste` with no mark do.
-                if self.state.mode() == utu::Mode::Neutral && self.state.marked().is_empty() {
+                if self.state.marked().is_empty() {
                     self.message = Some("no mark".to_owned());
                 } else {
                     utu::apply_action(&mut self.state, action);
                     self.message = None;
                 }
             }
+            action => self.handle_action(action),
+        }
+    }
+
+    /// Carries out an action that needs nothing of the terminal: a quit key
+    /// (`CtrlC`), undo and redo with their message on the message line, and
+    /// any edit the state takes of its own. An edit clears the message of a
+    /// failed write or a missing mouse: the user has moved on.
+    fn handle_action(&mut self, action: utu::EditAction) {
+        match action {
+            utu::EditAction::Neutral(utu::NeutralAction::CtrlC)
+            | utu::EditAction::Transform(utu::TransformAction::CtrlC) => self.exit = true,
+            utu::EditAction::Neutral(utu::NeutralAction::Undo)
+            | utu::EditAction::Transform(utu::TransformAction::Undo) => {
+                utu::apply_action(&mut self.state, action);
+                self.message = Some(history_message(&self.state, "undo"));
+            }
+            utu::EditAction::Neutral(utu::NeutralAction::Redo)
+            | utu::EditAction::Transform(utu::TransformAction::Redo) => {
+                utu::apply_action(&mut self.state, action);
+                self.message = Some(history_message(&self.state, "redo"));
+            }
             action => {
-                // Any edit the state takes clears the message of a failed
-                // write or a missing mouse: the user has moved on.
                 utu::apply_action(&mut self.state, action);
                 self.message = None;
             }
@@ -182,7 +210,10 @@ impl App {
         }
         let screen = utu::EditScreen::new(&self.state, self.driver.size());
         if let Some(cell) = screen.cell_at(mouse.position) {
-            utu::apply_action(&mut self.state, utu::EditAction::CursorTo(cell));
+            utu::apply_action(
+                &mut self.state,
+                utu::EditAction::Neutral(utu::NeutralAction::CursorTo(cell)),
+            );
             self.message = None;
         }
     }

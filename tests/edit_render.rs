@@ -517,9 +517,10 @@ fn the_legend_is_hidden_when_it_is_toggled_off_and_shown_again() {
         };
 
         assert!(has_legend(&state));
-        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        let toggle = utu::EditAction::Neutral(utu::NeutralAction::ToggleLegend);
+        utu::apply_action(&mut state, toggle);
         assert!(!has_legend(&state), "Esc hides the legend");
-        utu::apply_action(&mut state, utu::EditAction::ToggleLegend);
+        utu::apply_action(&mut state, toggle);
         assert!(has_legend(&state), "Esc shows the legend again");
     });
 }

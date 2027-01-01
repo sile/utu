@@ -459,14 +459,7 @@ impl EditState {
 
     /// Moves the cursor left by one cell, stopping at the left edge. Does
     /// nothing when the sprite has no cell.
-    ///
-    /// In the transform mode the mark moves instead, and the cursor stays
-    /// where it is.
     pub fn move_left(&mut self) {
-        if self.mode == Mode::Transform {
-            self.move_by(utul::Position { x: -1, y: 0 });
-            return;
-        }
         if self.cursor.x > 0 {
             self.cursor.x -= 1;
         }
@@ -474,14 +467,7 @@ impl EditState {
 
     /// Moves the cursor right by one cell, stopping at the right edge. Does
     /// nothing when the sprite has no cell.
-    ///
-    /// In the transform mode the mark moves instead, and the cursor stays
-    /// where it is.
     pub fn move_right(&mut self) {
-        if self.mode == Mode::Transform {
-            self.move_by(utul::Position { x: 1, y: 0 });
-            return;
-        }
         if let Some(width) = self.size().width().checked_sub(1)
             && self.cursor.x < width as i32
         {
@@ -491,14 +477,7 @@ impl EditState {
 
     /// Moves the cursor up by one cell, stopping at the top edge. Does
     /// nothing when the sprite has no cell.
-    ///
-    /// In the transform mode the mark moves instead, and the cursor stays
-    /// where it is.
     pub fn move_up(&mut self) {
-        if self.mode == Mode::Transform {
-            self.move_by(utul::Position { x: 0, y: -1 });
-            return;
-        }
         if self.cursor.y > 0 {
             self.cursor.y -= 1;
         }
@@ -506,14 +485,7 @@ impl EditState {
 
     /// Moves the cursor down by one cell, stopping at the bottom edge. Does
     /// nothing when the sprite has no cell.
-    ///
-    /// In the transform mode the mark moves instead, and the cursor stays
-    /// where it is.
     pub fn move_down(&mut self) {
-        if self.mode == Mode::Transform {
-            self.move_by(utul::Position { x: 0, y: 1 });
-            return;
-        }
         if let Some(height) = self.size().height().checked_sub(1)
             && self.cursor.y < height as i32
         {

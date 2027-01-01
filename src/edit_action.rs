@@ -1,15 +1,20 @@
 //! What a key press asks the editor to do, and reading keys into it.
 //!
-//! The resolver is pure: it turns a `tuinix::Input` into an [`EditAction`]
-//! or `None`, so the key bindings are tested without a terminal. Mouse
-//! input is not a key: the binary resolves its position against the screen
-//! and builds `CursorTo` itself.
+//! The resolver is pure: it turns a `tuinix::Input` into an action or
+//! `None`, so the key bindings are tested without a terminal. Mouse input
+//! is not a key: the binary resolves its position against the screen and
+//! builds a cursor move itself.
+//!
+//! The editor has one resolver per mode. The neutral editor resolves keys
+//! into a [`NeutralAction`], and the transform mode resolves them into a
+//! [`TransformAction`]; each mode's binding table is its own, so a key the
+//! mode does not bind does nothing there.
 
 use crate::edit_state::EditState;
 
-/// One thing the user asked the editor to do.
+/// One thing the user asked the neutral editor to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EditAction {
+pub enum NeutralAction {
     /// Move the cursor one cell to the left.
     MoveLeft,
     /// Move the cursor one cell to the right.
@@ -35,7 +40,7 @@ pub enum EditAction {
     Paste,
     /// Break off what is pending and return to a neutral state.
     Cancel,
-    /// Enter the transform mode, or leave it when the editor is in it.
+    /// Enter the transform mode when the mark is not empty.
     TransformToggle,
     /// Take back the newest edit.
     Undo,
@@ -53,17 +58,75 @@ pub enum EditAction {
     CtrlC,
 }
 
-/// Turns `input` into the action its key stands for, or `None` when the
-/// key does nothing.
+/// One thing the user asked the transform mode to do.
+///
+/// The mode's binding table is its own: the move keys move the mark, `h`,
+/// `v` and `r` flip and turn it, and only `Undo`, `Redo`, `Cancel` and
+/// `CtrlC` work in the mode as they do everywhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransformAction {
+    /// Move the mark one cell to the left.
+    MoveLeft,
+    /// Move the mark one cell to the right.
+    MoveRight,
+    /// Move the mark one cell up.
+    MoveUp,
+    /// Move the mark one cell down.
+    MoveDown,
+    /// Flip the mark left to right.
+    FlipHorizontal,
+    /// Flip the mark upside down.
+    FlipVertical,
+    /// Turn the mark a quarter turn clockwise.
+    Turn,
+    /// Leave the transform mode.
+    TransformToggle,
+    /// Break off what is pending and return to a neutral state.
+    Cancel,
+    /// Take back the newest edit.
+    Undo,
+    /// Put the newest undone edit back.
+    Redo,
+    /// `Ctrl-C`: quit; unsaved changes are lost, as there is no prompt.
+    CtrlC,
+}
+
+/// What a key press resolves to, in whichever mode the editor is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditAction {
+    /// An action of the neutral editor.
+    Neutral(NeutralAction),
+    /// An action of the transform mode.
+    Transform(TransformAction),
+}
+
+/// Turns `input` into the action its key stands for in the neutral editor,
+/// or `None` when the key does nothing.
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
 /// blank cell; `Enter` marks the cell under the cursor, `x` cuts, `c`
 /// copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g` cancels;
-/// `Tab` enters and leaves the transform mode; `s` saves; `Esc` toggles the
-/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing either, which `app.rs` resolves by
-/// position instead.
+/// `Tab` enters the transform mode; `s` saves; `Esc` toggles the legend;
+/// `Ctrl-C` quits, and no other key does. Mouse input does nothing either,
+/// which `app.rs` resolves by position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
+    neutral_action_for_input(input).map(EditAction::Neutral)
+}
+
+/// Turns `input` into the action its key stands for in the transform mode,
+/// or `None` when the key does nothing there.
+///
+/// The mode's table is its own: the arrows and `p`/`n`/`b`/`f` move the
+/// mark, `h` and `v` flip it, `r` turns it, `Ctrl-g` cancels, `Tab` leaves
+/// the mode, `u` undoes and `Ctrl-u` redoes, and `Ctrl-C` quits. Every
+/// other key, including the neutral editor's editing keys, does nothing.
+pub fn transform_action_for_input(input: &tuinix::Input) -> Option<EditAction> {
+    transform_action(input).map(EditAction::Transform)
+}
+
+/// Turns `input` into the neutral editor's action, or `None`.
+fn neutral_action_for_input(input: &tuinix::Input) -> Option<NeutralAction> {
     let tuinix::Input::Key(key) = input else {
         return None;
     };
@@ -72,31 +135,65 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     }
     if key.ctrl {
         return match key.code {
-            tuinix::KeyCode::Char('c') => Some(EditAction::CtrlC),
-            tuinix::KeyCode::Char('u') => Some(EditAction::Redo),
-            tuinix::KeyCode::Char('g') => Some(EditAction::Cancel),
+            tuinix::KeyCode::Char('c') => Some(NeutralAction::CtrlC),
+            tuinix::KeyCode::Char('u') => Some(NeutralAction::Redo),
+            tuinix::KeyCode::Char('g') => Some(NeutralAction::Cancel),
             _ => None,
         };
     }
     match key.code {
-        tuinix::KeyCode::Up => Some(EditAction::MoveUp),
-        tuinix::KeyCode::Down => Some(EditAction::MoveDown),
-        tuinix::KeyCode::Left => Some(EditAction::MoveLeft),
-        tuinix::KeyCode::Right => Some(EditAction::MoveRight),
-        tuinix::KeyCode::Char('p') => Some(EditAction::MoveUp),
-        tuinix::KeyCode::Char('n') => Some(EditAction::MoveDown),
-        tuinix::KeyCode::Char('b') => Some(EditAction::MoveLeft),
-        tuinix::KeyCode::Char('f') => Some(EditAction::MoveRight),
-        tuinix::KeyCode::Char(' ') => Some(EditAction::Ink),
-        tuinix::KeyCode::Backspace => Some(EditAction::Blank),
-        tuinix::KeyCode::Enter => Some(EditAction::Mark),
-        tuinix::KeyCode::Char('x') => Some(EditAction::Cut),
-        tuinix::KeyCode::Char('c') => Some(EditAction::Copy),
-        tuinix::KeyCode::Char('y') => Some(EditAction::Paste),
-        tuinix::KeyCode::Char('u') => Some(EditAction::Undo),
-        tuinix::KeyCode::Tab => Some(EditAction::TransformToggle),
-        tuinix::KeyCode::Char('s') => Some(EditAction::Save),
-        tuinix::KeyCode::Escape => Some(EditAction::ToggleLegend),
+        tuinix::KeyCode::Up => Some(NeutralAction::MoveUp),
+        tuinix::KeyCode::Down => Some(NeutralAction::MoveDown),
+        tuinix::KeyCode::Left => Some(NeutralAction::MoveLeft),
+        tuinix::KeyCode::Right => Some(NeutralAction::MoveRight),
+        tuinix::KeyCode::Char('p') => Some(NeutralAction::MoveUp),
+        tuinix::KeyCode::Char('n') => Some(NeutralAction::MoveDown),
+        tuinix::KeyCode::Char('b') => Some(NeutralAction::MoveLeft),
+        tuinix::KeyCode::Char('f') => Some(NeutralAction::MoveRight),
+        tuinix::KeyCode::Char(' ') => Some(NeutralAction::Ink),
+        tuinix::KeyCode::Backspace => Some(NeutralAction::Blank),
+        tuinix::KeyCode::Enter => Some(NeutralAction::Mark),
+        tuinix::KeyCode::Char('x') => Some(NeutralAction::Cut),
+        tuinix::KeyCode::Char('c') => Some(NeutralAction::Copy),
+        tuinix::KeyCode::Char('y') => Some(NeutralAction::Paste),
+        tuinix::KeyCode::Char('u') => Some(NeutralAction::Undo),
+        tuinix::KeyCode::Tab => Some(NeutralAction::TransformToggle),
+        tuinix::KeyCode::Char('s') => Some(NeutralAction::Save),
+        tuinix::KeyCode::Escape => Some(NeutralAction::ToggleLegend),
+        _ => None,
+    }
+}
+
+/// Turns `input` into the transform mode's action, or `None`.
+fn transform_action(input: &tuinix::Input) -> Option<TransformAction> {
+    let tuinix::Input::Key(key) = input else {
+        return None;
+    };
+    if key.alt {
+        return None;
+    }
+    if key.ctrl {
+        return match key.code {
+            tuinix::KeyCode::Char('c') => Some(TransformAction::CtrlC),
+            tuinix::KeyCode::Char('u') => Some(TransformAction::Redo),
+            tuinix::KeyCode::Char('g') => Some(TransformAction::Cancel),
+            _ => None,
+        };
+    }
+    match key.code {
+        tuinix::KeyCode::Up => Some(TransformAction::MoveUp),
+        tuinix::KeyCode::Down => Some(TransformAction::MoveDown),
+        tuinix::KeyCode::Left => Some(TransformAction::MoveLeft),
+        tuinix::KeyCode::Right => Some(TransformAction::MoveRight),
+        tuinix::KeyCode::Char('p') => Some(TransformAction::MoveUp),
+        tuinix::KeyCode::Char('n') => Some(TransformAction::MoveDown),
+        tuinix::KeyCode::Char('b') => Some(TransformAction::MoveLeft),
+        tuinix::KeyCode::Char('f') => Some(TransformAction::MoveRight),
+        tuinix::KeyCode::Char('h') => Some(TransformAction::FlipHorizontal),
+        tuinix::KeyCode::Char('v') => Some(TransformAction::FlipVertical),
+        tuinix::KeyCode::Char('r') => Some(TransformAction::Turn),
+        tuinix::KeyCode::Char('u') => Some(TransformAction::Undo),
+        tuinix::KeyCode::Tab => Some(TransformAction::TransformToggle),
         _ => None,
     }
 }
@@ -106,22 +203,50 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
 /// terminal or the file and are left to `app.rs`.
 pub fn apply_action(state: &mut EditState, action: EditAction) {
     match action {
-        EditAction::MoveLeft => state.move_left(),
-        EditAction::MoveRight => state.move_right(),
-        EditAction::MoveUp => state.move_up(),
-        EditAction::MoveDown => state.move_down(),
-        EditAction::CursorTo(position) => state.move_to(position),
-        EditAction::Ink => state.ink(),
-        EditAction::Blank => state.blank(),
-        EditAction::Mark => state.mark(),
-        EditAction::Cut => state.cut(),
-        EditAction::Copy => state.copy(),
-        EditAction::Paste => state.paste(),
-        EditAction::Cancel => state.cancel(),
-        EditAction::TransformToggle => state.toggle_transform(),
-        EditAction::Undo => state.undo(),
-        EditAction::Redo => state.redo(),
-        EditAction::ToggleLegend => state.toggle_legend(),
-        EditAction::Save | EditAction::CtrlC => {}
+        EditAction::Neutral(action) => apply_neutral_action(state, action),
+        EditAction::Transform(action) => apply_transform_action(state, action),
+    }
+}
+
+/// Applies a neutral editor's action to `state`. `Save` and `CtrlC` are left
+/// to `app.rs`, so they change nothing here.
+fn apply_neutral_action(state: &mut EditState, action: NeutralAction) {
+    match action {
+        NeutralAction::MoveLeft => state.move_left(),
+        NeutralAction::MoveRight => state.move_right(),
+        NeutralAction::MoveUp => state.move_up(),
+        NeutralAction::MoveDown => state.move_down(),
+        NeutralAction::CursorTo(position) => state.move_to(position),
+        NeutralAction::Ink => state.ink(),
+        NeutralAction::Blank => state.blank(),
+        NeutralAction::Mark => state.mark(),
+        NeutralAction::Cut => state.cut(),
+        NeutralAction::Copy => state.copy(),
+        NeutralAction::Paste => state.paste(),
+        NeutralAction::Cancel => state.cancel(),
+        NeutralAction::TransformToggle => state.toggle_transform(),
+        NeutralAction::Undo => state.undo(),
+        NeutralAction::Redo => state.redo(),
+        NeutralAction::ToggleLegend => state.toggle_legend(),
+        NeutralAction::Save | NeutralAction::CtrlC => {}
+    }
+}
+
+/// Applies a transform mode's action to `state`. `CtrlC` is left to `app.rs`,
+/// so it changes nothing here; the flips and the turn are settled and
+/// bound, but not done yet, so they change nothing either.
+fn apply_transform_action(state: &mut EditState, action: TransformAction) {
+    match action {
+        TransformAction::MoveLeft => state.move_by(utul::Position { x: -1, y: 0 }),
+        TransformAction::MoveRight => state.move_by(utul::Position { x: 1, y: 0 }),
+        TransformAction::MoveUp => state.move_by(utul::Position { x: 0, y: -1 }),
+        TransformAction::MoveDown => state.move_by(utul::Position { x: 0, y: 1 }),
+        TransformAction::FlipHorizontal | TransformAction::FlipVertical | TransformAction::Turn => {
+        }
+        TransformAction::TransformToggle => state.toggle_transform(),
+        TransformAction::Cancel => state.cancel(),
+        TransformAction::Undo => state.undo(),
+        TransformAction::Redo => state.redo(),
+        TransformAction::CtrlC => {}
     }
 }
