@@ -6,10 +6,13 @@
 are more than one cell at a time. The first tools are a straight line
 between two points, a rectangle between two corners, a lasso that follows
 the cursor along a path, and a bucket that marks the connected region of
-one pixel colour that the cursor's cell belongs to. A tool is a mode the
-editor enters; while it is in a tool, the user sets the two ends (or walks
-the path, or points at a cell) with the cursor, and the tool adds those
-cells to the mark. The mark's core is in
+one pixel colour that the cursor's cell belongs to. A tool is a pending
+state the editor is in: while it is in a tool, the user sets the two ends
+(or walks the path, or points at a cell) with the cursor, and the tool adds
+those cells to the mark. A tool is not a mode in the sense of
+[20261231-rfc-mark-modes](20261231-rfc-mark-modes.md): it has no legend of
+its own and only the interpretation of a press or a click changes while it
+is on. The mark's core is in
 [20261230-rfc-mark](20261230-rfc-mark.md); this RFC settles the tools, not
 the keys (which are picked where each tool is implemented), and not the
 shape edits of the mark.
@@ -40,12 +43,19 @@ the way the cells get into the mark differs.
 
 ### What a tool is
 
-A tool is a means of picking cells of the mark. It is a mode, a pending
-state in the sense of
-[20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md): the editor is in the
-tool until the tool finishes its pick, or until `Cancel` leaves it. The
-keys of the tools are settled where each tool is implemented; this RFC
-settles the tools, not the keys.
+A tool is a means of picking cells of the mark. It is a pending state in
+the sense of [20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md): the
+editor is in the tool until the tool finishes its pick, or until `Cancel`
+leaves it. The keys of the tools are settled where each tool is
+implemented; this RFC settles the tools, not the keys.
+
+A tool is not a **mode**. A mode, as
+[20261231-rfc-mark-modes](20261231-rfc-mark-modes.md) settles it, has its own
+keys and its own legend, so the whole keyboard means something else in it.
+A tool keeps the neutral editor's keys and legend: while a tool is on, only
+the meaning of a press and a click changes (the press places a point, the
+click moves the cursor as it always does), and every other key does what it
+does in the neutral editor. The legend does not change per tool.
 
 A tool adds the cells it picks to the mark:
 
@@ -92,7 +102,7 @@ cell. A tool pick with no cell inside it (a line that is a single cell)
 marks that one cell. A tool that picks cells already in the mark leaves the
 mark as it was and records nothing, as an edit that changes nothing does.
 
-A tool finishes the mode when it finishes its pick: the next press is a
+A tool finishes when it finishes its pick: the next press is a
 drawing key again, not a new pick. A user who wants another pick enters the
 tool again, or uses the mark's cell press for one cell.
 
@@ -115,16 +125,23 @@ not recorded, as a cursor move is not recorded anywhere.
   moves go through the same move actions as anywhere else, so the tool sees
   them as cursor moves; where the path of a lasso is kept is the
   implementation's to settle.
-- `edit_render.rs`: the legend gains the tools' rows; a preview of the
-  cells a tool would pick is not part of this cut.
+- `edit_render.rs`: the legend gains the rows that enter the tools, and no
+  more: a tool's legend is the neutral editor's, as a tool is not a mode. A
+  preview of the cells a tool would pick is not part of this cut.
 - `app.rs`: unchanged; the keys go through the same resolver.
 
 ## Alternatives
 
-**The tools as immediate keys, without a mode.** Then a line could be one
-key press on a mark and a rectangle another. But a line and a rectangle
-need two points, and a lasso needs a path: the user has to be in the tool
-while setting them, and the tool is where the points are collected.
+**The tools as immediate keys, without a pending state.** Then a line
+could be one key press on a mark and a rectangle another. But a line and a
+rectangle need two points, and a lasso needs a path: the user has to be in
+the tool while setting them, and the tool is where the points are
+collected.
+
+**The tools as modes with a legend of their own.** Then each tool could
+show its own legend with its own keys. But the keys a tool changes are
+only the press and the click, and a legend per tool would hide the rest of
+the editor's keys for one change of interpretation.
 
 **A tool that replaces the mark instead of adding to it.** Then a user
 who picks a line and then a rectangle would lose the line. A tool adds to
@@ -150,8 +167,8 @@ edge is the common crossing and stays inside the outline.
 
 - Do the tools add to the mark or replace it? Expected answer: add, so
   that several picks make one mark.
-- Does a tool stay in the mode after its pick, or finish the mode? Expected
-  answer: finishes, so that the next press is a drawing key again.
+- Does a tool stay on after its pick, or finish? Expected answer:
+  finishes, so that the next press is a drawing key again.
 - Is the lasso's path closed from its last point back to its first, or
   left open? Expected answer: closed, so that a lasso that walks around a
   shape encloses it.
