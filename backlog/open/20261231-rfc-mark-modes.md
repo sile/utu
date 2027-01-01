@@ -100,8 +100,9 @@ input against its own binding table and shows its own legend rows, rather
 than the neutral editor's rows with a few added. The keys of a mode are
 therefore a namespace of their own, and the legend of the editor is one
 legend per mode, not one list shared by all. The bottom row of the legend
-names the mode, and the status line shows the same name, so a user always
-sees which mode is on. The name of the mode is `transform`.
+keeps `Esc` as the neutral editor's does, and the status line shows the
+mode's name, so a user always sees which mode is on. The name of the mode
+is `transform`.
 
 The mode's binding table is defined on its own, key by key, rather than
 inheriting the neutral editor's and adding to it. The few keys that have
@@ -132,9 +133,9 @@ edit: it records nothing, like `Cancel`'s work.
   `v` for `Flip`, `r` for `Turn`, the move keys for `Move`); `apply_action`
   applies them and a `Cancel` leaves the mode.
 - `edit_render.rs`: the legend is per mode (the transform mode has its own
-  legend rows, the bottom row naming the mode), and the status line shows
-  the mode the editor is in (nothing in the neutral state); there is no
-  preview.
+  legend rows, the same bottom border as the neutral editor's), and the
+  status line shows the mode the editor is in (nothing in the neutral
+  state); there is no preview.
 - `app.rs`: the keys go through the mode's resolver, as they do in the
   neutral editor.
 
@@ -174,8 +175,8 @@ there, so a transform changes only the set, and painting the range stays
 - The status line shows the mode the editor is in, so the user sees at a
   glance that the mode is still on; the neutral state shows nothing there.
 - A mode has its own keys and its own legend, a namespace separate from the
-  neutral editor's: the legend is per mode, the bottom row names the mode,
-  and the status line shows the same name. The mode's table is defined on
+  neutral editor's: the legend is per mode, its bottom row keeps `Esc`, and
+  the status line shows the mode's name. The mode's table is defined on
   its own, key by key; only `Undo`, `Redo`, `Quit` (and `Cancel`) work in
   it, as the smallest set that lets a user undo or leave the editor, and
   anything the mode does not bind does nothing.

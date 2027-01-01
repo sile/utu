@@ -859,6 +859,62 @@ fn undo_of_a_mark_only_record_leaves_the_state_clean() {
 }
 
 #[test]
+fn the_editor_starts_neutral_and_the_transform_mode_needs_a_mark() {
+    in_scratch(|| {
+        let path = write("mode_needs_mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        assert_eq!(state.mode(), utu::Mode::Neutral);
+
+        // No mark: the press does nothing.
+        state.toggle_transform();
+        assert_eq!(state.mode(), utu::Mode::Neutral);
+
+        state.mark();
+        state.toggle_transform();
+        assert_eq!(state.mode(), utu::Mode::Transform);
+
+        // The same press leaves the mode again.
+        state.toggle_transform();
+        assert_eq!(state.mode(), utu::Mode::Neutral);
+    });
+}
+
+#[test]
+fn cancel_leaves_the_transform_mode_and_clears_the_mark() {
+    in_scratch(|| {
+        let path = write("mode_cancel.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.toggle_transform();
+        assert_eq!(state.mode(), utu::Mode::Transform);
+
+        state.cancel();
+
+        assert_eq!(state.mode(), utu::Mode::Neutral);
+        assert!(state.marked().is_empty());
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn entering_and_leaving_the_transform_mode_records_nothing() {
+    in_scratch(|| {
+        let path = write("mode_history.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        let after_mark = state.undo_len();
+        state.toggle_transform();
+        state.toggle_transform();
+
+        assert_eq!(state.undo_len(), after_mark);
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
 fn opening_a_document_that_does_not_check_fails_before_editing() {
     in_scratch(|| {
         let path = write(

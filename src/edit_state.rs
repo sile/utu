@@ -201,6 +201,19 @@ impl From<LoadError> for EditStateError {
     }
 }
 
+/// The mode the editor is in.
+///
+/// The editor starts in [`Mode::Neutral`], where the keys write pixels and
+/// act on the mark. [`Mode::Transform`] is entered to move, flip and turn
+/// the marked cells; it requires a mark to enter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// The neutral editor: the ordinary keys act on cells and the mark.
+    Neutral,
+    /// The transform mode: the keys move, flip and turn the mark.
+    Transform,
+}
+
 /// A session editing one sprite of one document.
 ///
 /// Only the root document is edited: the library is loaded and checked as
@@ -226,6 +239,8 @@ pub struct EditState {
     /// The marked cells: the edits that work on many cells at once act on
     /// them. Starts empty.
     mark: Mark,
+    /// The mode the editor is in; starts neutral.
+    mode: Mode,
     /// The edits made so far, oldest first; the newest is at the back.
     undo: VecDeque<Edit>,
     /// The edits undone and not yet redone, most recently undone at the
@@ -282,6 +297,7 @@ impl EditState {
             dirty: false,
             legend_visible: true,
             mark: Mark::new(),
+            mode: Mode::Neutral,
             undo: VecDeque::new(),
             redo: Vec::new(),
         })
@@ -368,6 +384,27 @@ impl EditState {
     /// The marked cells, as a row-major list of positions.
     pub fn marked(&self) -> Vec<utul::Position> {
         self.mark.iter().copied().collect()
+    }
+
+    /// The mode the editor is in.
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// Enters the transform mode when the editor is neutral, and returns to
+    /// the neutral state when it is in the transform mode. Entering requires
+    /// a mark: with no mark the press does nothing. Leaving does not undo
+    /// the mark or the transforms; it is a pending state, as `cancel` drops
+    /// it.
+    pub fn toggle_transform(&mut self) {
+        match self.mode {
+            Mode::Neutral => {
+                if !self.mark.is_empty() {
+                    self.mode = Mode::Transform;
+                }
+            }
+            Mode::Transform => self.mode = Mode::Neutral,
+        }
     }
 
     /// Marks the session as saved: the cells are now what the file holds.
@@ -609,11 +646,12 @@ impl EditState {
         }
     }
 
-    /// Drops what is pending: the mark for now, and whatever pending state a
-    /// later edit adds. The dropped mark is recorded, so `undo` puts it
-    /// back. Does nothing, and records nothing, when the mark is empty.
-    /// Leaves the session's dirty flag alone, since it changes no cell.
+    /// Drops what is pending: the mark and the transform mode. The dropped
+    /// mark is recorded, so `undo` puts it back. Does nothing, and records
+    /// nothing, when the mark is empty and the editor is neutral. Leaves the
+    /// session's dirty flag alone, since it changes no cell.
     pub fn cancel(&mut self) {
+        self.mode = Mode::Neutral;
         if self.mark.is_empty() {
             return;
         }

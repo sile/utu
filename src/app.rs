@@ -153,6 +153,16 @@ impl App {
                 utu::apply_action(&mut self.state, action);
                 self.message = Some(history_message(&self.state, "redo"));
             }
+            utu::EditAction::TransformToggle => {
+                // Entering needs a mark; with none the key does nothing and
+                // says why, as `Cut` and `Paste` with no mark do.
+                if self.state.mode() == utu::Mode::Neutral && self.state.marked().is_empty() {
+                    self.message = Some("no mark".to_owned());
+                } else {
+                    utu::apply_action(&mut self.state, action);
+                    self.message = None;
+                }
+            }
             action => {
                 // Any edit the state takes clears the message of a failed
                 // write or a missing mouse: the user has moved on.

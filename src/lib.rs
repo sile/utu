@@ -19,7 +19,7 @@ mod terminal;
 pub use document::format;
 pub use edit_action::{EditAction, action_for_input, apply_action};
 pub use edit_render::EditScreen;
-pub use edit_state::{EditState, EditStateError};
+pub use edit_state::{EditState, EditStateError, Mode};
 pub use frame::{DrawError, DrawableItem};
 pub use load::{LoadError, load};
 pub use png::{PngError, encode as encode_png};

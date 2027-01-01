@@ -35,6 +35,8 @@ pub enum EditAction {
     Paste,
     /// Break off what is pending and return to a neutral state.
     Cancel,
+    /// Enter the transform mode, or leave it when the editor is in it.
+    TransformToggle,
     /// Take back the newest edit.
     Undo,
     /// Put the newest undone edit back.
@@ -58,8 +60,8 @@ pub enum EditAction {
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
 /// blank cell; `Enter` marks the cell under the cursor, `x` cuts, `c`
 /// copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g` cancels;
-/// `s` saves; `Esc` toggles the legend; `Ctrl-C` quits, and no other key
-/// does. Mouse input does nothing either, which `app.rs` resolves by
+/// `Tab` enters and leaves the transform mode; `s` saves; `Esc` toggles the
+/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing either, which `app.rs` resolves by
 /// position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     let tuinix::Input::Key(key) = input else {
@@ -92,6 +94,7 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
         tuinix::KeyCode::Char('c') => Some(EditAction::Copy),
         tuinix::KeyCode::Char('y') => Some(EditAction::Paste),
         tuinix::KeyCode::Char('u') => Some(EditAction::Undo),
+        tuinix::KeyCode::Tab => Some(EditAction::TransformToggle),
         tuinix::KeyCode::Char('s') => Some(EditAction::Save),
         tuinix::KeyCode::Escape => Some(EditAction::ToggleLegend),
         _ => None,
@@ -115,6 +118,7 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
         EditAction::Copy => state.copy(),
         EditAction::Paste => state.paste(),
         EditAction::Cancel => state.cancel(),
+        EditAction::TransformToggle => state.toggle_transform(),
         EditAction::Undo => state.undo(),
         EditAction::Redo => state.redo(),
         EditAction::ToggleLegend => state.toggle_legend(),

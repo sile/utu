@@ -155,6 +155,14 @@ fn enter_marks_x_cuts_c_copies_y_pastes_and_ctrl_g_cancels() {
 }
 
 #[test]
+fn tab_toggles_the_transform_mode() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Tab)),
+        Some(utu::EditAction::TransformToggle)
+    );
+}
+
+#[test]
 fn a_plain_g_does_not_cancel() {
     assert_eq!(utu::action_for_input(&key(KeyCode::Char('g'))), None);
 }
@@ -280,6 +288,24 @@ fn applying_mark_cut_copy_paste_and_cancel_acts_on_the_mark() {
 
         utu::apply_action(&mut state, utu::EditAction::Copy);
         assert!(state.marked().is_empty());
+    });
+}
+
+#[test]
+fn applying_transform_toggle_enters_and_leaves_the_mode() {
+    in_scratch(|| {
+        let path = write("transform_toggle.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, utu::EditAction::TransformToggle);
+        assert_eq!(state.mode(), utu::Mode::Neutral);
+
+        utu::apply_action(&mut state, utu::EditAction::Mark);
+        utu::apply_action(&mut state, utu::EditAction::TransformToggle);
+        assert_eq!(state.mode(), utu::Mode::Transform);
+
+        utu::apply_action(&mut state, utu::EditAction::Cancel);
+        assert_eq!(state.mode(), utu::Mode::Neutral);
     });
 }
 

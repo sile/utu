@@ -6,7 +6,7 @@
 //! apart from the state it borrows, so the layout is tested without a
 //! terminal.
 
-use crate::edit_state::EditState;
+use crate::edit_state::{EditState, Mode};
 
 /// The glyph an ink cell (`⬛`) is drawn with.
 const INK: char = '⬛';
@@ -46,6 +46,8 @@ const MARKED_INK: char = '🟥';
 /// the left border is drawn, so no row is closed on the right, as in `kk`.
 /// The bindings are the first cut's keys in `edit_action.rs`, kept in step by
 /// hand.
+///
+/// The neutral editor's legend.
 const LEGEND: &[&str] = &[
     "│p ↑",
     "│n ↓",
@@ -64,6 +66,32 @@ const LEGEND: &[&str] = &[
     "│^c quit",
     "└──── Esc ─────",
 ];
+
+/// The transform mode's own legend: its own keys, with the same bottom
+/// border as the neutral editor's. The mode's name is shown on the status
+/// line.
+const TRANSFORM_LEGEND: &[&str] = &[
+    "│p ↑",
+    "│n ↓",
+    "│b ←",
+    "│f →",
+    "│h flip",
+    "│v flip",
+    "│r turn",
+    "│^g cancel",
+    "│u undo",
+    "│^u redo",
+    "│^c quit",
+    "└──── Esc ─────",
+];
+
+/// The legend for the mode the editor is in.
+fn legend_for(mode: Mode) -> &'static [&'static str] {
+    match mode {
+        Mode::Neutral => LEGEND,
+        Mode::Transform => TRANSFORM_LEGEND,
+    }
+}
 
 /// One screen of the editor for a given terminal size.
 ///
@@ -177,13 +205,14 @@ impl<'state> EditScreen<'state> {
         if !self.state.is_legend_visible() {
             return;
         }
-        let size = legend_size(LEGEND);
+        let rows = legend_for(self.state.mode());
+        let size = legend_size(rows);
         if size.rows > frame.size().rows || size.cols > frame.size().cols {
             return;
         }
         let mut legend = tuinix::Frame::new(size);
         let style = tuinix::Style::new();
-        for (row, text) in LEGEND.iter().enumerate() {
+        for (row, text) in rows.iter().enumerate() {
             let mut at = tuinix::Position { row, col: 0 };
             for c in text.chars() {
                 let width = char_cols(c);
@@ -221,7 +250,11 @@ impl<'state> EditScreen<'state> {
         let x = cursor.x + 1;
         let y = cursor.y + 1;
         let dirty = if self.state.is_dirty() { "*" } else { "" };
-        let text = format!("[{path}:{y}:{x}] {name}{dirty}");
+        let mode = match self.state.mode() {
+            Mode::Neutral => "",
+            Mode::Transform => " transform",
+        };
+        let text = format!("[{path}:{y}:{x}] {name}{dirty}{mode}");
         let width = frame.size().cols;
         let mut at = tuinix::Position { row, col: 0 };
         for c in text.chars().take(width) {

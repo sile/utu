@@ -450,6 +450,53 @@ fn the_legend_is_drawn_in_the_top_right_corner() {
 }
 
 #[test]
+fn the_transform_mode_has_its_own_legend() {
+    in_scratch(|| {
+        let path = write("transform_legend.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        state.mark();
+        state.toggle_transform();
+
+        let size = tuinix::Size { rows: 24, cols: 40 };
+        let frame = utu::EditScreen::new(&state, size).frame();
+        // The transform legend is 12 rows with the same 15-column bottom
+        // border `└──── Esc ─────` as the neutral editor's, at column
+        // 40 - 15 = 25.
+        let text: String = frame
+            .chars()
+            .filter(|(p, _)| p.row == 11 && p.col >= 25)
+            .map(|(_, c)| c.value())
+            .collect();
+        assert_eq!(text.trim_end(), "└──── Esc ─────", "{text:?}");
+    });
+}
+
+#[test]
+fn the_status_line_shows_the_mode_when_not_neutral() {
+    in_scratch(|| {
+        let path = write("transform_status.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        let size = tuinix::Size { rows: 4, cols: 48 };
+        let status = |state: &utu::EditState| {
+            let frame = utu::EditScreen::new(state, size).frame();
+            row_cells(&frame, 2)
+                .into_iter()
+                .map(|(_, c)| c)
+                .collect::<String>()
+        };
+        assert_eq!(status(&state).trim_end(), "[transform_status.json:1:1] dot");
+
+        state.mark();
+        state.toggle_transform();
+        assert_eq!(
+            status(&state).trim_end(),
+            "[transform_status.json:1:1] dot transform"
+        );
+    });
+}
+
+#[test]
 fn the_legend_is_hidden_when_it_is_toggled_off_and_shown_again() {
     in_scratch(|| {
         let path = write("legend_toggle.json", TWO_BY_TWO);
