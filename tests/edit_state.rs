@@ -1187,6 +1187,72 @@ fn a_flip_uses_the_bounding_box_of_the_mark_and_drops_the_overflow() {
 }
 
 #[test]
+fn rotate_turns_a_scatter_a_quarter_turn_clockwise() {
+    in_scratch(|| {
+        let path = write(
+            "rotate_scatter.json",
+            r#"[{"utul":"0.1"},{"type":"sprite","name":"dot","pixels":["⬛⬜⬛⬜","⬜⬛⬜⬜","⬜⬜⬜⬜"]}]"#,
+        );
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark (0, 0), (2, 0) and (1, 1): a scatter whose box is x 0..2 and
+        // y 0..1, so 3 wide and 2 tall.
+        state.mark();
+        state.move_right();
+        state.move_right();
+        state.mark();
+        state.move_down();
+        state.move_left();
+        state.mark();
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        state.mark_saved();
+        let records = state.undo_len();
+
+        // A cell at (dx, dy) goes to (1 - dy, dx) in a box 2 wide and 3 tall,
+        // which spans x 0..1 and y 0..2, inside the 4 wide, 3 tall sprite.
+        state.rotate();
+
+        assert_eq!(
+            state.marked(),
+            vec![position(1, 0), position(0, 1), position(1, 2)]
+        );
+        assert_eq!(state.undo_len(), records + 1);
+        assert!(!state.is_dirty(), "a transform changes no cell");
+
+        state.undo();
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        assert!(!state.is_dirty());
+
+        state.redo();
+        assert_eq!(
+            state.marked(),
+            vec![position(1, 0), position(0, 1), position(1, 2)]
+        );
+    });
+}
+
+#[test]
+fn a_rotate_with_no_mark_records_nothing() {
+    in_scratch(|| {
+        let path = write("rotate_empty.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        state.mark_saved();
+        let records = state.undo_len();
+
+        state.rotate();
+
+        assert_eq!(state.undo_len(), records);
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
 fn opening_a_document_that_does_not_check_fails_before_editing() {
     in_scratch(|| {
         let path = write(

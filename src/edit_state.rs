@@ -479,6 +479,54 @@ impl EditState {
         });
     }
 
+    /// Rotates the marked cells a quarter turn clockwise within their
+    /// bounding box, as one mark-only edit in the undo history.
+    ///
+    /// A cell at `(dx, dy)` from the box's top-left goes to
+    /// `(box_height - 1 - dy, dx)` in the rotated box, whose width is the old
+    /// height and whose height is the old width; the box's span is used as
+    /// indices, so a cell lands on a cell whatever the parity of the sides.
+    /// No cell of the sprite changes. A rotation that changes no marked cell
+    /// (no mark at all) records nothing; a mark that fits in the sprite
+    /// stays in it, since the box does. The mode does not change.
+    pub fn rotate(&mut self) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let Some((min_x, _max_x)) = self.span(|position| position.x) else {
+            return;
+        };
+        let Some((min_y, max_y)) = self.span(|position| position.y) else {
+            return;
+        };
+        let height = max_y - min_y + 1;
+        let before = self.mark.clone();
+        let rotated: Mark = self
+            .mark
+            .iter()
+            .copied()
+            .map(|position| {
+                let dx = position.x - min_x;
+                let dy = position.y - min_y;
+                utul::Position {
+                    x: min_x + height - 1 - dy,
+                    y: min_y + dx,
+                }
+            })
+            .filter(|&position| self.position_is_in_sprite(position))
+            .collect();
+        if rotated == before {
+            return;
+        }
+        self.mark = rotated.clone();
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: rotated,
+            }],
+        });
+    }
+
     /// The smallest and largest `coordinate` among the marked cells, or
     /// `None` when there is no mark.
     fn span(&self, coordinate: impl Fn(utul::Position) -> i32) -> Option<(i32, i32)> {

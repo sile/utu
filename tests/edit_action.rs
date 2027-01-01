@@ -469,6 +469,56 @@ fn applying_a_transform_flip_flips_the_mark() {
 }
 
 #[test]
+fn applying_a_transform_rotate_rotates_the_mark() {
+    in_scratch(|| {
+        let path = write("transform_rotate.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::TransformToggle),
+        );
+        utu::apply_action(
+            &mut state,
+            EditAction::Transform(TransformAction::MoveRight),
+        );
+        assert_eq!(state.marked(), [utul::Position { x: 1, y: 0 }]);
+
+        // Rotating one cell in its own box leaves it where it is.
+        let records = state.undo_len();
+        utu::apply_action(&mut state, EditAction::Transform(TransformAction::Rotate));
+        assert_eq!(state.marked(), [utul::Position { x: 1, y: 0 }]);
+        assert_eq!(state.undo_len(), records);
+
+        // Marking (0, 0) too gives a row of two, which rotates to a column
+        // of two: the box is x 0..1, y 0..0, so (x, 0) goes to (0, x).
+        utu::apply_action(
+            &mut state,
+            EditAction::Transform(TransformAction::TransformToggle),
+        );
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::CursorTo(utul::Position::ORIGIN)),
+        );
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
+        assert_eq!(
+            state.marked(),
+            [utul::Position::ORIGIN, utul::Position { x: 1, y: 0 }]
+        );
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::TransformToggle),
+        );
+        utu::apply_action(&mut state, EditAction::Transform(TransformAction::Rotate));
+        assert_eq!(
+            state.marked(),
+            [utul::Position::ORIGIN, utul::Position { x: 0, y: 1 }]
+        );
+    });
+}
+
+#[test]
 fn applying_a_save_or_ctrl_c_leaves_the_state_alone() {
     in_scratch(|| {
         let path = write("leave.json", TWO_BY_TWO);

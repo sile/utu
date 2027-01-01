@@ -233,8 +233,7 @@ fn apply_neutral_action(state: &mut EditState, action: NeutralAction) {
 }
 
 /// Applies a transform mode's action to `state`. `CtrlC` is left to `app.rs`,
-/// so it changes nothing here; the rotation is settled and bound, but not
-/// done yet, so it changes nothing either.
+/// so it changes nothing here.
 fn apply_transform_action(state: &mut EditState, action: TransformAction) {
     match action {
         TransformAction::MoveLeft => state.move_by(utul::Position { x: -1, y: 0 }),
@@ -243,7 +242,7 @@ fn apply_transform_action(state: &mut EditState, action: TransformAction) {
         TransformAction::MoveDown => state.move_by(utul::Position { x: 0, y: 1 }),
         TransformAction::FlipHorizontal => state.flip(true),
         TransformAction::FlipVertical => state.flip(false),
-        TransformAction::Rotate => {}
+        TransformAction::Rotate => state.rotate(),
         TransformAction::TransformToggle => state.toggle_transform(),
         TransformAction::Cancel => state.cancel(),
         TransformAction::Undo => state.undo(),
