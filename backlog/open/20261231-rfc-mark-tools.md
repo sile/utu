@@ -49,20 +49,31 @@ the way the cells get into the mark differs.
 
 ### What a tool is
 
-A tool is a means of picking cells of the mark. The editor always has one:
-in the neutral editor a tool is active, and the user switches to another
-tool with a key. There is no neutral state without a tool, and no step of
-entering or leaving a tool; switching replaces the active tool. Which tool
-is the default active one, and the keys that switch, are settled where the
-tools are implemented; this RFC settles the tools, not the keys.
+A tool is a means of picking cells of the mark. It exists only in the
+neutral editor: the neutral editor always has an active tool, and the user
+switches to another tool with a key. There is no neutral state without a
+tool, and no step of entering or leaving a tool; switching replaces the
+active tool. A mode (the transform mode of
+[20261231-rfc-mark-modes](20261231-rfc-mark-modes.md), and any later mode)
+has no tools: a tool is a thing of the neutral state, not of a mode. Which
+tool is the default active one, and the keys that switch, are settled where
+the tools are implemented; this RFC settles the tools, not the keys.
 
 A tool is not a **mode**. A mode, as
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md) settles it, has its own
 keys and its own legend, so the whole keyboard means something else in it.
-A tool keeps the neutral editor's keys and legend: the tool only changes
-the meaning of a press and a click (the press places a point, the click
-moves the cursor as it always does), and every other key does what it does
-in the neutral editor. The legend does not change per tool.
+A tool keeps the neutral editor's keys and legend. The tool changes the
+meaning of two things of the neutral editor:
+
+- `Enter` is the tool's press: it places a point, and repeats what the
+tool does with it (a second point, the end of a lasso, the one press of
+`Point` or `Bucket`).
+- A click is a cursor move to the clicked cell and the same as `Enter`
+there: the cursor goes to the clicked cell and the tool's press acts on
+that cell, as `Enter` would.
+
+Every other key does what it does in the neutral editor, and the legend
+does not change per tool.
 
 A tool adds the cells it picks to the mark:
 
@@ -104,7 +115,8 @@ The tools are `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket`.
   every cell inside the rectangle is marked as well.
 - **Lasso**: the user walks the cursor, each move adding a point to the path,
   and finishes the pick with a press; the path closes from the last point
-  back to the first, and the cells inside the path are marked.
+  back to the first, and the cells inside the path are marked. A click
+  finishes the lasso as `Enter` does.
 - **Bucket**: the cursor's cell is the seed, and the pick finishes in one
   press, marking the connected region of that cell's colour. The region
   is bounded by the sprite's edge: a bucket on a blank cell of a sprite
@@ -122,6 +134,13 @@ mark as it was and records nothing, as an edit that changes nothing does.
 When a tool finishes its pick, the next press starts a new pick with the
 same active tool (its points are empty again, and `Point` marks the cell
 under the cursor again), or the user switches to another tool first.
+
+Switching the active tool while a pick is in progress drops the pick's
+points so far and leaves the mark as it was before the pick started, as
+`Cancel` does: a pick's points belong to the tool that took them. The
+editor is then in the new tool with an empty pick, and the next `Enter` or
+click starts a new pick there. Switching the tool records nothing, as
+entering or leaving the mode does not.
 
 ### Undo and the history
 
@@ -147,7 +166,7 @@ not recorded, as a cursor move is not recorded anywhere.
 - `edit_render.rs`: the legend gains the rows that switch the tools, and no
   more: a tool's legend is the neutral editor's, as a tool is not a mode. A
   preview of the cells a tool would pick is not part of this cut.
-- `app.rs`: unchanged; the keys go through the same resolver.
+- `app.rs`: the click becomes the cursor move plus the tool's press: where the editor resolves a click to `CursorTo`, it now also resolves it to the `Enter` action of the neutral editor, so a click on a cell moves the cursor there and does what `Enter` would.
 
 ## Alternatives
 
@@ -218,6 +237,13 @@ edge is the common crossing and stays inside the outline.
   second press to confirm? Expected answer: finishes in one press, as the
   seed is already the cursor's cell and the bucket has no second point to
   take.
+- Is a click a cursor move only, or the same as `Enter` on the clicked
+  cell? Expected answer: the same as `Enter`; the click moves the cursor
+  there and the tool's press acts on that cell.
+- What happens to a pick in progress when the user switches the active
+  tool? Expected answer: the points are dropped as `Cancel` drops them, the
+  mark stays as it was before the pick, and the new tool starts with an
+  empty pick.
 
 ## Outcome
 
