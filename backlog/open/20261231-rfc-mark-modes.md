@@ -1,11 +1,11 @@
-# RFC: A mode for transforming the mark — move it, flip it, turn it
+# RFC: A mode for transforming the mark — move it, flip it, rotate it
 
 ## Summary
 
 `utu edit` gains one notion of a **mode**: a state the editor enters to
 transform the mark instead of writing pixels. The first mode is the
 **transform** mode: in it the mark is moved by an offset, flipped upside
-down or left to right, and turned by a quarter turn. A transform changes
+down or left to right, and rotated by a quarter turn. A transform changes
 only the set of marked cells and leaves the sprite's cells alone —
 painting the marked range is `Ink`'s work. A mode is a pending state, so `Cancel` leaves it; a
 transform is one edit in the undo history, with the mark before and after.
@@ -16,7 +16,7 @@ to enter it; the legend is the mode's own, and the status line shows the
 mode the editor is in. The move is the editor's ordinary move keys
 (one cell per press, the cursor staying put on a key and moving with a
 click, which moves the mark by the same step); `Flip` is `h` and `v`, and
-`Turn` is `r`, a quarter turn clockwise. There is no preview.
+`Rotate` is `r`, a quarter turn clockwise. There is no preview.
 
 ## Motivation
 
@@ -30,7 +30,7 @@ cell by cell:
   on the new spot. With a move mode the user marks the eye, enters the
   mode, moves the mark over, and inks it.
 - A user marks a mouth or an ear that is one cell too high, or facing the
-  wrong way: flip and turn are the same operation on the set of marked
+  wrong way: flip and rotate are the same operation on the set of marked
   cells, and both are transforms of the mark in the same mode.
 - A user wants to try moving a mark a couple of cells and look at it before
   using it: the transforms are edits of the mark, so the move can be taken
@@ -54,9 +54,9 @@ as `Cut` and `Paste` with no mark do. The mark is what the mode was
 entered to work on, so there is no mode to be in without one.
 
 This RFC settles one mode: the **transform** mode, where the user moves,
-flips or turns the marked cells. The key that enters the mode is `Tab`; the
+flips or rotates the marked cells. The key that enters the mode is `Tab`; the
 legend is the mode's own (see below). A transform is `Move` (the ordinary
-move keys), `Flip` (`h` and `v`) or `Turn` (`r`).
+move keys), `Flip` (`h` and `v`) or `Rotate` (`r`).
 
 ### Transforms
 
@@ -74,9 +74,9 @@ the same distance. The mark keeps its orientation.
   upside down on `v`: a cell's column and row swap with the other end of
   their span (the first with the last, the second with the second-last, and
   so on — no centre is computed, so an even span is no special case).
-- `Turn` turns the mark by a quarter turn clockwise on `r` (90 degrees
+- `Rotate` rotates the mark by a quarter turn clockwise on `r` (90 degrees
   each press) within its bounding box: a cell at `(dx, dy)` from the box's
-  top-left goes to `(box_height - 1 - dy, dx)` in the turned box, whose
+  top-left goes to `(box_height - 1 - dy, dx)` in the rotated box, whose
   width is the old height and whose height is the old width. Again the
   box's span is used as indices, so a cell lands on a cell whatever the
   parity of the sides.
@@ -117,7 +117,7 @@ mode does not bind does nothing there.
 A transform is one edit in the undo history, with the mark before and
 after and no cell change, as a mark-only change in
 [20261230-rfc-mark](20261230-rfc-mark.md) is. One `Undo` takes back one
-`Move` (or one `Flip`, or one `Turn`), putting the mark back. A transform
+`Move` (or one `Flip`, or one `Rotate`), putting the mark back. A transform
 changes no cell, so the dirty flag is left as it was, as a mark change
 leaves it. Entering or leaving a mode is a pending state change and not an
 edit: it records nothing, like `Cancel`'s work.
@@ -126,12 +126,12 @@ edit: it records nothing, like `Cancel`'s work.
 
 - `edit_state.rs`: `EditState` gains the mode (a field that is the neutral
   state or the transform mode, an enum), and the transforms `move_by`,
-  `flip`, `turn` there. Each is a mark-only record: the mark before and
+  `flip`, `rotate` there. Each is a mark-only record: the mark before and
   after, no cell change. Moving in the mode is the ordinary cursor move: a
   key moves the mark without the cursor, a click moves both.
 - `edit_action.rs`: the actions `TransformToggle` (to enter and leave),
-  `Move`, `Flip`, `Turn`, resolved per mode as the search mode is (`h` and
-  `v` for `Flip`, `r` for `Turn`, the move keys for `Move`); `apply_action`
+  `Move`, `Flip`, `Rotate`, resolved per mode as the search mode is (`h` and
+  `v` for `Flip`, `r` for `Rotate`, the move keys for `Move`); `apply_action`
   applies them and a `Cancel` leaves the mode.
 - `edit_render.rs`: the legend is per mode (the transform mode has its own
   legend rows, the same bottom border as the neutral editor's), and the
@@ -142,7 +142,7 @@ edit: it records nothing, like `Cancel`'s work.
 
 ## Alternatives
 
-**Transforms as immediate keys, without a mode.** Then `Flip` and `Turn`
+**Transforms as immediate keys, without a mode.** Then `Flip` and `Rotate`
 could be a key press each on the mark, as `Cut` and `Copy` are. But a
 `Move` has a direction (up, down, left, right), so the user needs a way to
 say which way; a mode makes the transform's keys the subject of the mode,
@@ -189,7 +189,7 @@ there, so a transform changes only the set, and painting the range stays
 - A transform changes only the set of marked cells; the sprite's cells are
   left alone, and painting the marked range is `Ink`'s work. So a transform
   records a mark-only change and leaves the dirty flag as it was.
-- `Flip` is `h` (left to right) and `v` (upside down); `Turn` is `r`, a
+- `Flip` is `h` (left to right) and `v` (upside down); `Rotate` is `r`, a
   quarter turn clockwise, 90 degrees per press.
 - Entering the mode with no mark does nothing and says so on the message
   line, as `Paste` with no mark says so.
