@@ -2,12 +2,13 @@
 
 ## Summary
 
-`utu edit` gains one notion of a **mode**: a state the editor enters to work
-on the marked cells as a shape instead of writing pixels. The first modes
-are the shape edits of the mark: move it by an offset, flip it upside down or
-left to right, and turn it by a quarter turn. A mode is a pending state, so
-`Cancel` leaves it; a shape edit is one edit in the undo history, with the
-cells and the mark before and after.
+`utu edit` gains one notion of a **mode**: a state the editor enters to
+change the mark as a shape instead of writing pixels. The first modes are
+the shape edits of the mark: move it by an offset, flip it upside down or
+left to right, and turn it by a quarter turn. They change only the set of
+marked cells and leave the sprite's cells alone — painting the marked
+range is `Ink`'s work. A mode is a pending state, so `Cancel` leaves it; a
+shape edit is one edit in the undo history, with the mark before and after.
 
 This RFC settles only the concept and these first modes. The mode is
 entered and left by a key of its own (for now `Tab`), with a mark required
@@ -24,16 +25,16 @@ There are no modes in `utu edit` yet: the editor has immediate edits
 A mode would let the user act on the marked cells as a whole rather than
 cell by cell:
 
-- A user draws an eye as a scatter of eight cells, then wants it one cell
-  to the right. Today the only way is to blank the eight cells and ink the
-  eight new cells by hand. With a move mode the user marks the eye, enters
-  the mode, and the eight cells go over as one edit.
-- A user draws a mouth that is one cell too high, or an asymmetric ear that
-  should face the other way: flip and turn are the same operation on the
-  marked cells, and both are shape edits of the mark in the same mode.
-- A user wants to try moving a shape a couple of cells and look at it before
-  keeping it: with the shape edits as a mode, the mark is left on the
-  screen, moved, and taken back with `Undo` or `Cancel` as any edit.
+- A user draws an eye as a scatter of eight cells and wants the next
+  `Ink` one cell to the right. Today the mark has to be made cell by cell
+  on the new spot. With a move mode the user marks the eye, enters the
+  mode, moves the mark over, and inks it.
+- A user marks a mouth or an ear that is one cell too high, or facing the
+  wrong way: flip and turn are the same operation on the set of marked
+  cells, and both are shape edits of the mark in the same mode.
+- A user wants to try moving a mark a couple of cells and look at it before
+  using it: the shape edits are edits of the mark, so the move can be
+  taken back with `Undo` or `Cancel` as any edit.
 
 ## Design
 
@@ -60,38 +61,33 @@ ordinary move keys for `Move`, `h` and `v` for `Flip`, and `r` for `Turn`.
 
 ### Shape edits
 
-A shape edit takes the marked cells as a shape and puts it down elsewhere,
-or the same place facing another way:
+A shape edit changes the set of marked cells and only that: the sprite's
+cells, whether `⬛` or `⬜`, stay as they are, because what they hold has
+nothing to do with the mark. Painting the marked range is `Ink`'s work,
+not a shape edit's.
 
-- `Move` moves the marked cells by a step of one cell: the cells are lifted
-  from where they were (set to `⬜`) and written at the offset. The step is
-  the editor's ordinary move: the arrow keys and their like, one cell per
-  press, with the cursor staying where it is, and a click on a cell moving
-  the cursor there and the mark by the same distance. The shape keeps its
-  orientation. The mark moves with it: it becomes the cells the shape was
-  written at.
-- `Flip` mirrors the shape within its bounding box, left to right on `h`
-  or upside down on `v`: a cell's column and row swap with the other end of
+- `Move` moves the mark by a step of one cell: every marked cell becomes
+the cell one step away. The step is the editor's ordinary move: the
+arrow keys and their like, one cell per press, with the cursor staying
+where it is, and a click on a cell moving the cursor there and the mark by
+the same distance. The shape keeps its orientation.
+- `Flip` mirrors the mark within its bounding box, left to right on `h` or
+  upside down on `v`: a cell's column and row swap with the other end of
   their span (the first with the last, the second with the second-last, and
-  so on — no centre is computed, so an even span is no special case). The
-  cells stay where they are in the sprite, facing the other way. The mark
-  becomes the flipped shape.
-- `Turn` turns the shape by a quarter turn clockwise on `r` (90 degrees
+  so on — no centre is computed, so an even span is no special case).
+- `Turn` turns the mark by a quarter turn clockwise on `r` (90 degrees
   each press) within its bounding box: a cell at `(dx, dy)` from the box's
   top-left goes to `(box_height - 1 - dy, dx)` in the turned box, whose
   width is the old height and whose height is the old width. Again the
   box's span is used as indices, so a cell lands on a cell whatever the
-  parity of the sides. The mark becomes the turned shape.
+  parity of the sides.
 
-A shape edit that takes the shape outside the sprite drops the part that
-does not fit, as `Paste` does; the mark keeps only the cells that were
-written. A shape edit that changes no cell and no mark (a `Flip` of a shape
-that is symmetric, a `Move` of an empty mark) records nothing, as an edit
-that changes nothing does.
+A shape edit that takes the mark outside the sprite drops the part that
+does not fit, as `Paste` does: the mark keeps only the cells inside the
+sprite. A shape edit that changes no marked cell (a `Flip` of a symmetric
+mark) records nothing, as an edit that changes nothing does.
 
-What the mark is after a shape edit is the shape at its new place: a user
-who moved an eye keeps it marked, so a second move or a flip acts on the
-same shape. A shape edit does not end the mode: the mode is entered, a
+A shape edit does not end the mode: the mode is entered, a
 shape edit is made, and the editor stays in the mode on the new shape so
 the user can step it again. Pressing the mode's key (`Tab`) again, or
 `Cancel`, leaves the mode and returns the editor to its neutral state,
@@ -116,21 +112,21 @@ mode does not bind does nothing there.
 
 ### Undo and the history
 
-A shape edit is one edit in the undo history, with the cells and the mark
-before and after, as any edit in
+A shape edit is one edit in the undo history, with the mark before and
+after and no cell change, as a mark-only change in
 [20261230-rfc-mark](20261230-rfc-mark.md) is. One `Undo` takes back one
-`Move` (or one `Flip`, or one `Turn`), cells and mark together. Entering
-or leaving a mode is a pending state change and not an edit: it records
-nothing, like `Cancel`'s work.
+`Move` (or one `Flip`, or one `Turn`), putting the mark back. A shape edit
+changes no cell, so the dirty flag is left as it was, as a mark change
+leaves it. Entering or leaving a mode is a pending state change and not an
+edit: it records nothing, like `Cancel`'s work.
 
 ### Structure
 
 - `edit_state.rs`: `EditState` gains the mode (a field that is the neutral
   state or the shape edit, an enum), and the shape edits `move_by`,
-  `flip`, `turn` there. The shape edits record the same way the other edit
-  methods do: cells, then the mark before and after. Moving in the mode is
-  the ordinary cursor move: a key moves the mark without the cursor, a
-  click moves both.
+  `flip`, `turn` there. Each is a mark-only record: the mark before and
+  after, no cell change. Moving in the mode is the ordinary cursor move: a
+  key moves the mark without the cursor, a click moves both.
 - `edit_action.rs`: the actions `ShapeEditEnter` (to enter and leave),
   `Move`, `Flip`, `Turn`, resolved per mode as the search mode is (`h` and
   `v` for `Flip`, `r` for `Turn`, the move keys for `Move`); `apply_action`
@@ -160,11 +156,11 @@ in it, and the mode has no drawing keys of its own.
 that does nothing; requiring the mark makes entering it a clear step, and
 a user with no mark hears why nothing happened.
 
-**A shape edit that writes a new shape without lifting the old one.** A
-`Move` that copies the marked cells leaves the old shape behind, which is
-what `Copy` and `Paste` do; a move that the user means to move the shape
-must lift it. Lifting is what `Cut` does, and the shape edit is `Cut` plus a
-write at a new place, as one edit.
+**A shape edit that writes the cells as well as the mark.** A `Move` that
+blanked the old cells and inked the new ones would be `Cut` plus `Paste`;
+but the mark is a set of cells and says nothing about what the sprite holds
+there, so a shape edit changes only the set, and painting the range stays
+`Ink`'s work.
 
 ## Settled questions
 
@@ -189,6 +185,9 @@ write at a new place, as one edit.
 - There is no preview of a shape edit on the screen.
 - The mark keeps the shape after a shape edit, so a second shape edit acts
   on the same shape.
+- A shape edit changes only the set of marked cells; the sprite's cells are
+  left alone, and painting the marked range is `Ink`'s work. So a shape
+  edit records a mark-only change and leaves the dirty flag as it was.
 - `Flip` is `h` (left to right) and `v` (upside down); `Turn` is `r`, a
   quarter turn clockwise, 90 degrees per press.
 - Entering the mode with no mark does nothing and says so on the message
