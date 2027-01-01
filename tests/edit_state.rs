@@ -915,6 +915,162 @@ fn entering_and_leaving_the_transform_mode_records_nothing() {
 }
 
 #[test]
+fn move_by_moves_a_scatter_and_the_mark_follows_the_cells() {
+    in_scratch(|| {
+        let path = write(
+            "move_by_scatter.json",
+            r#"[{"utul":"0.1"},{"type":"sprite","name":"dot","pixels":["⬛⬜⬛⬜","⬜⬛⬜⬜"]}]"#,
+        );
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark (0, 0), (2, 0) and (1, 1).
+        state.mark();
+        state.move_right();
+        state.move_right();
+        state.mark();
+        state.move_down();
+        state.move_left();
+        state.mark();
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        state.mark_saved();
+        let records = state.undo_len();
+
+        state.move_by(position(1, 0));
+
+        assert_eq!(
+            state.marked(),
+            vec![position(1, 0), position(3, 0), position(2, 1)]
+        );
+        assert!(!state.is_dirty(), "a transform changes no cell");
+        assert_eq!(state.undo_len(), records + 1);
+
+        state.undo();
+
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn move_by_drops_the_part_that_does_not_fit() {
+    in_scratch(|| {
+        let path = write("move_by_overflow.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.move_right();
+        state.move_down();
+        state.mark();
+        assert_eq!(state.marked(), vec![position(0, 0), position(1, 1)]);
+
+        state.move_by(position(1, 1));
+
+        assert_eq!(state.marked(), vec![position(1, 1)]);
+    });
+}
+
+#[test]
+fn a_move_that_changes_no_mark_records_nothing() {
+    in_scratch(|| {
+        let path = write("move_by_noop.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // No mark: nothing to move.
+        state.move_by(position(1, 0));
+        assert_eq!(state.undo_len(), 0);
+
+        // A move of zero records nothing.
+        state.mark();
+        let records = state.undo_len();
+        state.move_by(utul::Position::ORIGIN);
+        assert_eq!(state.undo_len(), records);
+
+        // A mark at the right edge, moved further right: its one cell is
+        // dropped, so the mark changes and is recorded.
+        state.move_right();
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.cancel();
+        state.move_right();
+        state.mark();
+        let records = state.undo_len();
+        state.move_by(position(1, 0));
+        assert!(state.marked().is_empty());
+        assert_eq!(state.undo_len(), records + 1);
+    });
+}
+
+#[test]
+fn the_transform_mode_moves_the_mark_and_leaves_the_cursor() {
+    in_scratch(|| {
+        let path = write("mode_move.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.toggle_transform();
+        assert_eq!(state.mode(), utu::Mode::Transform);
+
+        state.move_right();
+
+        assert_eq!(state.cursor(), position(0, 0), "the cursor stays put");
+        assert_eq!(state.marked(), vec![position(1, 0)]);
+        assert_eq!(
+            state.mode(),
+            utu::Mode::Transform,
+            "the move stays in the mode"
+        );
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn a_click_in_the_transform_mode_moves_the_cursor_and_the_mark() {
+    in_scratch(|| {
+        let path = write("mode_click.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.toggle_transform();
+
+        state.move_to(position(1, 1));
+
+        assert_eq!(state.cursor(), position(1, 1));
+        assert_eq!(state.marked(), vec![position(1, 1)]);
+
+        // A click on the cursor's own cell moves nothing.
+        let records = state.undo_len();
+        state.move_to(position(1, 1));
+        assert_eq!(state.undo_len(), records);
+    });
+}
+
+#[test]
+fn undo_and_redo_of_a_move_take_the_mark_back_and_in() {
+    in_scratch(|| {
+        let path = write("mode_move_undo.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.toggle_transform();
+        state.move_down();
+        assert_eq!(state.marked(), vec![position(0, 1)]);
+
+        state.undo();
+        assert_eq!(state.marked(), vec![position(0, 0)]);
+
+        state.redo();
+        assert_eq!(state.marked(), vec![position(0, 1)]);
+    });
+}
+
+#[test]
 fn opening_a_document_that_does_not_check_fails_before_editing() {
     in_scratch(|| {
         let path = write(

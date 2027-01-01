@@ -391,6 +391,41 @@ impl EditState {
         self.mode
     }
 
+    /// Moves the mark by `offset`, as one edit in the undo history.
+    ///
+    /// Every marked cell becomes the cell `offset.x` across and `offset.y`
+    /// down from it; what falls outside the sprite is dropped. The mark
+    /// becomes the cells at their new place, in the same edit as the cells,
+    /// and no cell of the sprite changes. A move that changes no marked
+    /// cell (no mark at all, or a mark that lands where it already was)
+    /// records nothing. The mode does not change.
+    pub fn move_by(&mut self, offset: utul::Position) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let before = self.mark.clone();
+        let moved: Mark = self
+            .mark
+            .iter()
+            .copied()
+            .map(|position| utul::Position {
+                x: position.x.saturating_add(offset.x),
+                y: position.y.saturating_add(offset.y),
+            })
+            .filter(|&position| self.position_is_in_sprite(position))
+            .collect();
+        if moved == before {
+            return;
+        }
+        self.mark = moved.clone();
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: moved,
+            }],
+        });
+    }
+
     /// Enters the transform mode when the editor is neutral, and returns to
     /// the neutral state when it is in the transform mode. Entering requires
     /// a mark: with no mark the press does nothing. Leaving does not undo
@@ -424,7 +459,14 @@ impl EditState {
 
     /// Moves the cursor left by one cell, stopping at the left edge. Does
     /// nothing when the sprite has no cell.
+    ///
+    /// In the transform mode the mark moves instead, and the cursor stays
+    /// where it is.
     pub fn move_left(&mut self) {
+        if self.mode == Mode::Transform {
+            self.move_by(utul::Position { x: -1, y: 0 });
+            return;
+        }
         if self.cursor.x > 0 {
             self.cursor.x -= 1;
         }
@@ -432,7 +474,14 @@ impl EditState {
 
     /// Moves the cursor right by one cell, stopping at the right edge. Does
     /// nothing when the sprite has no cell.
+    ///
+    /// In the transform mode the mark moves instead, and the cursor stays
+    /// where it is.
     pub fn move_right(&mut self) {
+        if self.mode == Mode::Transform {
+            self.move_by(utul::Position { x: 1, y: 0 });
+            return;
+        }
         if let Some(width) = self.size().width().checked_sub(1)
             && self.cursor.x < width as i32
         {
@@ -442,7 +491,14 @@ impl EditState {
 
     /// Moves the cursor up by one cell, stopping at the top edge. Does
     /// nothing when the sprite has no cell.
+    ///
+    /// In the transform mode the mark moves instead, and the cursor stays
+    /// where it is.
     pub fn move_up(&mut self) {
+        if self.mode == Mode::Transform {
+            self.move_by(utul::Position { x: 0, y: -1 });
+            return;
+        }
         if self.cursor.y > 0 {
             self.cursor.y -= 1;
         }
@@ -450,7 +506,14 @@ impl EditState {
 
     /// Moves the cursor down by one cell, stopping at the bottom edge. Does
     /// nothing when the sprite has no cell.
+    ///
+    /// In the transform mode the mark moves instead, and the cursor stays
+    /// where it is.
     pub fn move_down(&mut self) {
+        if self.mode == Mode::Transform {
+            self.move_by(utul::Position { x: 0, y: 1 });
+            return;
+        }
         if let Some(height) = self.size().height().checked_sub(1)
             && self.cursor.y < height as i32
         {
@@ -460,6 +523,10 @@ impl EditState {
 
     /// Moves the cursor to `position`, or as near to it as the sprite
     /// allows. Does nothing when the sprite has no cell.
+    ///
+    /// In the transform mode a click still moves the cursor there, and the
+    /// mark moves by the same distance; a click that does not move the
+    /// cursor does not move the mark either.
     pub fn move_to(&mut self, position: utul::Position) {
         let size = self.size();
         let (Some(width), Some(height)) =
@@ -469,10 +536,18 @@ impl EditState {
         };
         let x = i32::try_from(width).unwrap_or(i32::MAX);
         let y = i32::try_from(height).unwrap_or(i32::MAX);
-        self.cursor = utul::Position {
+        let target = utul::Position {
             x: position.x.clamp(0, x),
             y: position.y.clamp(0, y),
         };
+        let offset = utul::Position {
+            x: target.x - self.cursor.x,
+            y: target.y - self.cursor.y,
+        };
+        self.cursor = target;
+        if self.mode == Mode::Transform && offset != utul::Position::ORIGIN {
+            self.move_by(offset);
+        }
     }
 
     /// Adds the cell under the cursor to the mark when it is not marked,
