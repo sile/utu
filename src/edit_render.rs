@@ -78,7 +78,7 @@ const TRANSFORM_LEGEND: &[&str] = &[
     "│f →",
     "│h flip",
     "│v flip",
-    "│r turn",
+    "│r rotate",
     "│^g cancel",
     "│u undo",
     "│^u redo",

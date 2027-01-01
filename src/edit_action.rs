@@ -61,7 +61,7 @@ pub enum NeutralAction {
 /// One thing the user asked the transform mode to do.
 ///
 /// The mode's binding table is its own: the move keys move the mark, `h`,
-/// `v` and `r` flip and turn it, and only `Undo`, `Redo`, `Cancel` and
+/// `v` and `r` flip and rotate it, and only `Undo`, `Redo`, `Cancel` and
 /// `CtrlC` work in the mode as they do everywhere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransformAction {
@@ -77,8 +77,8 @@ pub enum TransformAction {
     FlipHorizontal,
     /// Flip the mark upside down.
     FlipVertical,
-    /// Turn the mark a quarter turn clockwise.
-    Turn,
+    /// Rotate the mark a quarter turn clockwise.
+    Rotate,
     /// Leave the transform mode.
     TransformToggle,
     /// Break off what is pending and return to a neutral state.
@@ -118,7 +118,7 @@ pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
 /// or `None` when the key does nothing there.
 ///
 /// The mode's table is its own: the arrows and `p`/`n`/`b`/`f` move the
-/// mark, `h` and `v` flip it, `r` turns it, `Ctrl-g` cancels, `Tab` leaves
+/// mark, `h` and `v` flip it, `r` rotates it, `Ctrl-g` cancels, `Tab` leaves
 /// the mode, `u` undoes and `Ctrl-u` redoes, and `Ctrl-C` quits. Every
 /// other key, including the neutral editor's editing keys, does nothing.
 pub fn transform_action_for_input(input: &tuinix::Input) -> Option<EditAction> {
@@ -191,7 +191,7 @@ fn transform_action(input: &tuinix::Input) -> Option<TransformAction> {
         tuinix::KeyCode::Char('f') => Some(TransformAction::MoveRight),
         tuinix::KeyCode::Char('h') => Some(TransformAction::FlipHorizontal),
         tuinix::KeyCode::Char('v') => Some(TransformAction::FlipVertical),
-        tuinix::KeyCode::Char('r') => Some(TransformAction::Turn),
+        tuinix::KeyCode::Char('r') => Some(TransformAction::Rotate),
         tuinix::KeyCode::Char('u') => Some(TransformAction::Undo),
         tuinix::KeyCode::Tab => Some(TransformAction::TransformToggle),
         _ => None,
@@ -233,8 +233,8 @@ fn apply_neutral_action(state: &mut EditState, action: NeutralAction) {
 }
 
 /// Applies a transform mode's action to `state`. `CtrlC` is left to `app.rs`,
-/// so it changes nothing here; the turn is settled and bound, but not done
-/// yet, so it changes nothing either.
+/// so it changes nothing here; the rotation is settled and bound, but not
+/// done yet, so it changes nothing either.
 fn apply_transform_action(state: &mut EditState, action: TransformAction) {
     match action {
         TransformAction::MoveLeft => state.move_by(utul::Position { x: -1, y: 0 }),
@@ -243,7 +243,7 @@ fn apply_transform_action(state: &mut EditState, action: TransformAction) {
         TransformAction::MoveDown => state.move_by(utul::Position { x: 0, y: 1 }),
         TransformAction::FlipHorizontal => state.flip(true),
         TransformAction::FlipVertical => state.flip(false),
-        TransformAction::Turn => {}
+        TransformAction::Rotate => {}
         TransformAction::TransformToggle => state.toggle_transform(),
         TransformAction::Cancel => state.cancel(),
         TransformAction::Undo => state.undo(),

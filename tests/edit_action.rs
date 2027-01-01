@@ -219,7 +219,7 @@ fn the_transform_mode_resolves_its_own_keys() {
     );
     assert_eq!(
         utu::transform_action_for_input(&key(KeyCode::Char('r'))),
-        Some(EditAction::Transform(TransformAction::Turn))
+        Some(EditAction::Transform(TransformAction::Rotate))
     );
     assert_eq!(
         utu::transform_action_for_input(&key(KeyCode::Tab)),
