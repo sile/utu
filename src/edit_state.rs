@@ -426,6 +426,70 @@ impl EditState {
         });
     }
 
+    /// Mirrors the marked cells about the middle of their bounding box,
+    /// left to right when `horizontal` is true and upside down when it is
+    /// false, as one mark-only edit in the undo history.
+    ///
+    /// A marked cell's column swaps with the other end of the mark's x-span
+    /// (the first with the last, the second with the second-last, and so on)
+    /// on a left-to-right flip, and its row does the same on an upside-down
+    /// flip; no centre is computed, so an even span is no special case. No
+    /// cell of the sprite changes. A flip that changes no marked cell (no
+    /// mark at all, or a symmetric mark) records nothing. The mode does not
+    /// change.
+    pub fn flip(&mut self, horizontal: bool) {
+        if self.mark.is_empty() {
+            return;
+        }
+        let Some((min_x, max_x)) = self.span(|position| position.x) else {
+            return;
+        };
+        let Some((min_y, max_y)) = self.span(|position| position.y) else {
+            return;
+        };
+        let before = self.mark.clone();
+        let flipped: Mark = self
+            .mark
+            .iter()
+            .copied()
+            .map(|position| {
+                if horizontal {
+                    utul::Position {
+                        x: min_x + max_x - position.x,
+                        y: position.y,
+                    }
+                } else {
+                    utul::Position {
+                        x: position.x,
+                        y: min_y + max_y - position.y,
+                    }
+                }
+            })
+            .filter(|&position| self.position_is_in_sprite(position))
+            .collect();
+        if flipped == before {
+            return;
+        }
+        self.mark = flipped.clone();
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: flipped,
+            }],
+        });
+    }
+
+    /// The smallest and largest `coordinate` among the marked cells, or
+    /// `None` when there is no mark.
+    fn span(&self, coordinate: impl Fn(utul::Position) -> i32) -> Option<(i32, i32)> {
+        let mut values = self.mark.iter().copied().map(coordinate);
+        let first = values.next()?;
+        let (min, max) = values.fold((first, first), |(min, max), value| {
+            (min.min(value), max.max(value))
+        });
+        Some((min, max))
+    }
+
     /// Enters the transform mode when the editor is neutral, and returns to
     /// the neutral state when it is in the transform mode. Entering requires
     /// a mark: with no mark the press does nothing. Leaving does not undo

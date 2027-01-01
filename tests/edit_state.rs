@@ -1071,6 +1071,122 @@ fn undo_and_redo_of_a_move_take_the_mark_back_and_in() {
 }
 
 #[test]
+fn flip_mirrors_a_scatter_left_to_right_and_upside_down() {
+    in_scratch(|| {
+        let path = write(
+            "flip_scatter.json",
+            r#"[{"utul":"0.1"},{"type":"sprite","name":"dot","pixels":["⬛⬜⬛⬜","⬜⬛⬜⬜"]}]"#,
+        );
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark (0, 0), (2, 0) and (1, 1): a scatter whose x-span is 0..2 and
+        // whose y-span is 0..1.
+        state.mark();
+        state.move_right();
+        state.move_right();
+        state.mark();
+        state.move_down();
+        state.move_left();
+        state.mark();
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        state.mark_saved();
+        let records = state.undo_len();
+
+        // The x-span is 0..2, so (0, 0) and (2, 0) trade places and the
+        // mark is its own mirror; only the upside-down flip changes it.
+        state.flip(true);
+
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        assert_eq!(
+            state.undo_len(),
+            records,
+            "a symmetric flip records nothing"
+        );
+        assert!(!state.is_dirty(), "a transform changes no cell");
+
+        state.flip(false);
+
+        assert_eq!(
+            state.marked(),
+            vec![position(1, 0), position(0, 1), position(2, 1)]
+        );
+        assert_eq!(state.undo_len(), records + 1);
+        assert!(!state.is_dirty());
+
+        state.undo();
+        assert_eq!(
+            state.marked(),
+            vec![position(0, 0), position(2, 0), position(1, 1)]
+        );
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn a_flip_of_a_symmetric_mark_records_nothing() {
+    in_scratch(|| {
+        let path = write("flip_symmetric.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark the whole 2x2 sprite: symmetric left to right and upside down.
+        state.mark();
+        state.move_right();
+        state.mark();
+        state.move_down();
+        state.mark();
+        state.move_left();
+        state.mark();
+        state.mark_saved();
+        let records = state.undo_len();
+
+        state.flip(true);
+        state.flip(false);
+
+        assert_eq!(state.undo_len(), records);
+        assert!(!state.is_dirty());
+
+        // A flip with no mark records nothing either.
+        state.cancel();
+        let records = state.undo_len();
+        state.flip(true);
+        assert_eq!(state.undo_len(), records);
+    });
+}
+
+#[test]
+fn a_flip_uses_the_bounding_box_of_the_mark_and_drops_the_overflow() {
+    in_scratch(|| {
+        let path = write(
+            "flip_bound.json",
+            r#"[{"utul":"0.1"},{"type":"sprite","name":"dot","pixels":["⬛⬜⬜","⬜⬛⬜","⬜⬜⬛"]}]"#,
+        );
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // Mark (0, 0) and (1, 2): the box is x 0..1, y 0..2, so the mirror
+        // left to right maps (0, 0) to (1, 0) and (1, 2) to (0, 2).
+        state.mark();
+        state.move_down();
+        state.move_down();
+        state.move_right();
+        state.mark();
+        assert_eq!(state.marked(), vec![position(0, 0), position(1, 2)]);
+
+        state.flip(true);
+        assert_eq!(state.marked(), vec![position(1, 0), position(0, 2)]);
+
+        // Upside down maps (1, 0) to (1, 2) and (0, 2) to (0, 0).
+        state.flip(false);
+        assert_eq!(state.marked(), vec![position(0, 0), position(1, 2)]);
+    });
+}
+
+#[test]
 fn opening_a_document_that_does_not_check_fails_before_editing() {
     in_scratch(|| {
         let path = write(
