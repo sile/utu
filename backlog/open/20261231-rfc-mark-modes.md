@@ -54,10 +54,9 @@ as `Cut` and `Paste` with no mark do. The mark is what the mode was
 entered to work on, so there is no mode to be in without one.
 
 This RFC settles one mode: the **transform** mode, where the user moves,
-flips or turns the marked cells. The key that enters the mode is `Tab` for
-now (the binding RFC settles whether to keep it); the legend is the mode's
-own (see below). A transform is `Move` (the ordinary move keys), `Flip`
-(`h` and `v`) or `Turn` (`r`).
+flips or turns the marked cells. The key that enters the mode is `Tab`; the
+legend is the mode's own (see below). A transform is `Move` (the ordinary
+move keys), `Flip` (`h` and `v`) or `Turn` (`r`).
 
 ### Transforms
 
@@ -167,9 +166,8 @@ there, so a transform changes only the set, and painting the range stays
 
 ## Settled questions
 
-- The mode is entered by a key of its own (`Tab` for now), so entering is a
-  visible step and the user knows what the next press acts on; the binding
-  RFC decides whether `Tab` stays.
+- The mode is entered by a key of its own (`Tab`), so entering is a
+  visible step and the user knows what the next press acts on.
 - A transform does not end the mode: the editor stays in it on the new
   mark so the user can step it again. Pressing the mode's key (`Tab`)
   again, or `Cancel`, leaves the mode and returns the neutral editor with

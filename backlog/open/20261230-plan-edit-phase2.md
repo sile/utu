@@ -13,16 +13,14 @@ begin. The RFC is
 it leaves small — the key bindings, the legend rows, the history bound — are
 settled here, as the implementation goes.
 
-The design is the RFC's. The key bindings and legend notation are left to a
-separate RFC by the RFC itself; until that arrives, the candidate keys the
-RFC names (`Enter` mark, `x` cut, `c` copy, `y` paste, `u` undo, `C-u` redo,
-`C-g` cancel) are
-used for the new actions, so the first cut's legend rows
-change to the new keys and the binding RFC decides whether to keep them.
-Quitting is `Ctrl-C` alone: `q` is a plain letter one mistyped key away from
-the letters the editor now uses, and a stray `q` would lose unsaved edits
-with no prompt, so `q` stops resolving and leaves the legend. That is settled
-here, not left to the binding RFC. The RFC has no `Delete`: blanking the
+The design is the RFC's. The RFC names keys only as suggestions and settles
+no binding: the keys of the new actions and how they are spelled in the
+legend are settled here, in the step that adds each one, starting from the
+keys the RFC suggests (`Enter` mark, `x` cut, `c` copy, `y` paste, `u`
+undo, `C-u` redo, `C-g` cancel). Quitting is `Ctrl-C` alone: `q` is a plain
+letter one mistyped key away from the letters the editor now uses, and a
+stray `q` would lose unsaved edits with no prompt, so `q` stops resolving
+and leaves the legend. The RFC has no `Delete`: blanking the
 marked cells and leaving no mark is `Blank`, and lifting the ink cells into
 the mark is `Cut`, so the plan implements neither a `Delete` action nor a
 key for it.
@@ -74,17 +72,16 @@ key for it.
 
 ## Notes
 
-- The RFC's key bindings are candidates only; the binding RFC, not this plan,
-  settles them. If it arrives with other keys the bindings in
-  `edit_action.rs` and the legend rows change then, not here.
+- The RFC's keys are suggestions only; this plan settles the bindings, in
+  the step that adds each action, and changes them there if another key
+  turns out better. There is no separate binding RFC.
 - The history bound is settled in
   [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
   1000 edits. Undo includes the mark as the same RFC says; the details of
   what each edit records and returns are settled in the step that adds the
   mark in [20261231-plan-mark.md](20261231-plan-mark.md).
-- Quitting is `Ctrl-C` alone, decided by this plan and not the binding RFC: a
-  stray `q` loses unsaved edits with no prompt, and `q` is one mistyped key
-  from the letters the editor now uses.
+- Quitting is `Ctrl-C` alone: a stray `q` loses unsaved edits with no
+  prompt, and `q` is one mistyped key from the letters the editor now uses.
 - The mark, cut, copy, paste, cancel and everything built on them are in
   [20261231-plan-mark.md](20261231-plan-mark.md): the steps 4 to 7 of this
   plan moved there when the mark's own RFCs arrived, and this plan ends with

@@ -71,9 +71,9 @@ pending state.
 
 ### The actions, not the keys
 
-This RFC settles the actions phase 2 adds, not which key each one gets.
-The actions, with their candidate keys kept until a separate RFC settles the
-bindings:
+This RFC settles the actions phase 2 adds, not which key each one gets: the
+keys and the legend are settled where each action is implemented. The
+actions, with the keys this RFC suggests and the plan starts from:
 
 ```text
 Ink                  fill every marked cell with ink and clear the mark, or write ink under the cursor
@@ -107,7 +107,8 @@ The candidate keys are `Enter` (⏎) for mark, `x` cut, `c` copy, `y` paste,
 are by the user's choice: a mistyped cancel is harmless where a mistyped
 letter could act on a cell, and `Enter` is where a user reaches to confirm;
 the rest are only a suggestion, and this RFC neither picks nor rejects any
-of them. How they are spelled in the legend is left to the binding RFC too.
+of them. How they are spelled in the legend is settled with the keys, where
+they are implemented.
 
 ### Undo and redo
 
@@ -232,13 +233,13 @@ the first cut follows it.
 
 ## Out of scope
 
-This RFC settles what phase 2 does, not how it is driven. These are left to
+This RFC settles what phase 2 does, not how it is driven. The keys of the
+new actions, and how they are spelled in the legend (which keys mark, cut,
+copy, paste, undo, redo and cancel; how redo is written; what `Space` and
+`Backspace` read as in the legend; the order of the legend rows), are
+settled where each action is implemented, not here. These are left to
 separate RFCs:
 
-- The key bindings of the new actions, and how they are spelled in the
-  legend (which keys mark, cut, copy, paste, undo, redo and cancel; how
-  redo is written; what `Space` and `Backspace` read as in the legend; the
-  order of the legend rows).
 - A paste preview at the cursor before the shape is put down, and a paste
   that waits for a key at each cell instead of putting the shape down at once.
 

@@ -11,7 +11,8 @@ editor enters; while it is in a tool, the user sets the two ends (or walks
 the path, or points at a cell) with the cursor, and the tool adds those
 cells to the mark. The mark's core is in
 [20261230-rfc-mark](20261230-rfc-mark.md); this RFC settles the tools, not
-the keys, and not the shape edits of the mark.
+the keys (which are picked where each tool is implemented), and not the
+shape edits of the mark.
 
 ## Motivation
 
@@ -43,7 +44,8 @@ A tool is a means of picking cells of the mark. It is a mode, a pending
 state in the sense of
 [20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md): the editor is in the
 tool until the tool finishes its pick, or until `Cancel` leaves it. The
-keys are the binding RFC's to settle, as the phase 2 RFC leaves them.
+keys of the tools are settled where each tool is implemented; this RFC
+settles the tools, not the keys.
 
 A tool adds the cells it picks to the mark:
 
