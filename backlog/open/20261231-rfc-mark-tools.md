@@ -6,13 +6,15 @@
 are more than one cell at a time. The first tools are a straight line
 between two points, a rectangle between two corners, a lasso that follows
 the cursor along a path, and a bucket that marks the connected region of
-one pixel colour that the cursor's cell belongs to. A tool is a pending
-state the editor is in: while it is in a tool, the user sets the two ends
-(or walks the path, or points at a cell) with the cursor, and the tool adds
-those cells to the mark. A tool is not a mode in the sense of
+one pixel colour that the cursor's cell belongs to. A tool is what the
+editor always has: in the neutral editor one of the tools is active, and
+the user switches to another tool with a key; the active tool's press and
+click are how the user sets the two ends (or walks the path, or points at
+a cell) with the cursor, and the tool adds those cells to the mark. A
+tool is not a mode in the sense of
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md): it has no legend of
-its own and only the interpretation of a press or a click changes while it
-is on. The mark's core is in
+its own and only the interpretation of a press or a click changes with the
+tool. The mark's core is in
 [20261230-rfc-mark](20261230-rfc-mark.md); this RFC settles the tools, not
 the keys (which are picked where each tool is implemented), and not the
 shape edits of the mark.
@@ -43,19 +45,20 @@ the way the cells get into the mark differs.
 
 ### What a tool is
 
-A tool is a means of picking cells of the mark. It is a pending state in
-the sense of [20261230-rfc-edit-phase2](20261230-rfc-edit-phase2.md): the
-editor is in the tool until the tool finishes its pick, or until `Cancel`
-leaves it. The keys of the tools are settled where each tool is
-implemented; this RFC settles the tools, not the keys.
+A tool is a means of picking cells of the mark. The editor always has one:
+in the neutral editor a tool is active, and the user switches to another
+tool with a key. There is no neutral state without a tool, and no step of
+entering or leaving a tool; switching replaces the active tool. Which tool
+is the default active one, and the keys that switch, are settled where the
+tools are implemented; this RFC settles the tools, not the keys.
 
 A tool is not a **mode**. A mode, as
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md) settles it, has its own
 keys and its own legend, so the whole keyboard means something else in it.
-A tool keeps the neutral editor's keys and legend: while a tool is on, only
-the meaning of a press and a click changes (the press places a point, the
-click moves the cursor as it always does), and every other key does what it
-does in the neutral editor. The legend does not change per tool.
+A tool keeps the neutral editor's keys and legend: the tool only changes
+the meaning of a press and a click (the press places a point, the click
+moves the cursor as it always does), and every other key does what it does
+in the neutral editor. The legend does not change per tool.
 
 A tool adds the cells it picks to the mark:
 
@@ -69,26 +72,25 @@ A tool adds the cells it picks to the mark:
   same pixel colour, the cursor's cell included; connected means sharing
   an edge, not only a corner.
 
-A tool is a **pending state**: while the user is setting its points the
-selected cells are not yet in the mark, and `Cancel` drops the tool and
-leaves the mark as it was before the tool started. When the tool finishes
-its pick (the second point, the end of the lasso), its cells are added to
-the mark in one change, recorded in the undo history as one mark change
-with the mark before and after, as
-[20261230-rfc-mark](20261230-rfc-mark.md) settles.
+While the user is setting a tool's points the selected cells are not yet
+in the mark, and `Cancel` drops the points taken so far and leaves the
+mark as it was before the pick started. When the pick finishes (the second
+point, the end of the lasso), its cells are added to the mark in one
+change, recorded in the undo history as one mark change with the mark
+before and after, as [20261230-rfc-mark](20261230-rfc-mark.md) settles.
 
 ### The tools
 
 - **Line**: the first press sets one end, the second press sets the other,
-  and the tool finishes. The cursor moves between the two presses without
+  and the pick finishes. The cursor moves between the two presses without
   changing the mark.
 - **Rectangle**: the first press sets one corner, the second press sets the
-  opposite corner, and the tool finishes. Both corners and every cell
+  opposite corner, and the pick finishes. Both corners and every cell
   between them are marked.
 - **Lasso**: the user walks the cursor, each move adding a point to the path,
-  and finishes the lasso with a press; the path closes from the last point
+  and finishes the pick with a press; the path closes from the last point
   back to the first, and the cells inside the path are marked.
-- **Bucket**: the cursor's cell is the seed, and the bucket finishes in one
+- **Bucket**: the cursor's cell is the seed, and the pick finishes in one
   press, marking the connected region of that cell's colour. The region
   is bounded by the sprite's edge: a bucket on a blank cell of a sprite
   whose background is blank marks the whole background around the sprite.
@@ -102,37 +104,37 @@ cell. A tool pick with no cell inside it (a line that is a single cell)
 marks that one cell. A tool that picks cells already in the mark leaves the
 mark as it was and records nothing, as an edit that changes nothing does.
 
-A tool finishes when it finishes its pick: the next press is a
-drawing key again, not a new pick. A user who wants another pick enters the
-tool again, or uses the mark's cell press for one cell.
+When a tool finishes its pick, the next press starts a new pick with the
+same active tool (its points are empty again), or the user switches to
+another tool first, or uses the mark's cell press for one cell.
 
 ### Undo and the history
 
 A tool's pick is one mark change in the undo history: the mark before the
-tool and the mark after the pick, as one record. One `Undo` takes the
+pick and the mark after it, as one record. One `Undo` takes the
 picked cells back. The cursor moved during the pick is not an edit and is
 not recorded, as a cursor move is not recorded anywhere.
 
 ### Structure
 
-- `edit_state.rs`: `EditState` gains the tool (a field that is none or one
-  of the tools, and the points the tool has taken so far, and for the
-  bucket the cell it was pointed at), and the tools pick their cells there.
+- `edit_state.rs`: `EditState` gains the active tool (a field that is one
+  of the tools at all times, and the points the active tool has taken so
+  far for the current pick), and the tools pick their cells there.
   The bucket's region search reads the sprite's cells. The pick is recorded the same way the other mark
   changes are: the mark before and after, in one `UndoStep`.
-- `edit_action.rs`: the actions that enter a tool and set a point, and
-  `apply_action` applying them; `Cancel` leaves the tool. A tool's cursor
-  moves go through the same move actions as anywhere else, so the tool sees
-  them as cursor moves; where the path of a lasso is kept is the
-  implementation's to settle.
-- `edit_render.rs`: the legend gains the rows that enter the tools, and no
+- `edit_action.rs`: the actions that switch the active tool and that set
+  a point, and `apply_action` applying them; `Cancel` drops the points of
+  the pick in progress. A tool's cursor moves go through the same move
+  actions as anywhere else, so the tool sees them as cursor moves; where
+  the path of a lasso is kept is the implementation's to settle.
+- `edit_render.rs`: the legend gains the rows that switch the tools, and no
   more: a tool's legend is the neutral editor's, as a tool is not a mode. A
   preview of the cells a tool would pick is not part of this cut.
 - `app.rs`: unchanged; the keys go through the same resolver.
 
 ## Alternatives
 
-**The tools as immediate keys, without a pending state.** Then a line
+**The tools as immediate keys, without an active tool.** Then a line
 could be one key press on a mark and a rectangle another. But a line and a
 rectangle need two points, and a lasso needs a path: the user has to be in
 the tool while setting them, and the tool is where the points are
@@ -142,6 +144,13 @@ collected.
 show its own legend with its own keys. But the keys a tool changes are
 only the press and the click, and a legend per tool would hide the rest of
 the editor's keys for one change of interpretation.
+
+**A neutral state without any tool, and tools entered and left by a key.**
+Then the editor would be in no tool until the user entered one, and a tool
+would finish and leave the editor in the neutral state. But picking cells
+is what the editor does all the time, and the one-cell mark is itself a
+mean of picking: the editor always has a tool active, and the user
+switches it rather than enters and leaves one.
 
 **A tool that replaces the mark instead of adding to it.** Then a user
 who picks a line and then a rectangle would lose the line. A tool adds to
@@ -167,8 +176,9 @@ edge is the common crossing and stays inside the outline.
 
 - Do the tools add to the mark or replace it? Expected answer: add, so
   that several picks make one mark.
-- Does a tool stay on after its pick, or finish? Expected answer:
-  finishes, so that the next press is a drawing key again.
+- Which tool is the active one by default, and how does the user switch
+  to another? Expected answer: a tool is always active and the switch is a
+  key; the default and the keys are settled where each tool is implemented.
 - Is the lasso's path closed from its last point back to its first, or
   left open? Expected answer: closed, so that a lasso that walks around a
   shape encloses it.
@@ -181,9 +191,9 @@ edge is the common crossing and stays inside the outline.
 - Is a bucket's region the cells of one colour sharing an edge, or also
   those sharing only a corner? Expected answer: sharing an edge, so that a
   blank background does not leak through a diagonal join in an outline.
-- Does a bucket finish the tool in one press at the cursor, or wait for a
+- Does a bucket finish the pick in one press at the cursor, or wait for a
   second press to confirm? Expected answer: finishes in one press, as the
-  seed is already the cursor's cell and the tool has no second point to
+  seed is already the cursor's cell and the bucket has no second point to
   take.
 
 ## Outcome
