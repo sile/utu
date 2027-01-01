@@ -1,16 +1,16 @@
-# RFC: A mode for changing the shape of the mark — move it, flip it, turn it
+# RFC: A mode for transforming the mark — move it, flip it, turn it
 
 ## Summary
 
 `utu edit` gains one notion of a **mode**: a state the editor enters to
-change the mark as a shape instead of writing pixels. The first modes are
-the shape edits of the mark: move it by an offset, flip it upside down or
-left to right, and turn it by a quarter turn. They change only the set of
-marked cells and leave the sprite's cells alone — painting the marked
-range is `Ink`'s work. A mode is a pending state, so `Cancel` leaves it; a
-shape edit is one edit in the undo history, with the mark before and after.
+transform the mark instead of writing pixels. The first mode is the
+**transform** mode: in it the mark is moved by an offset, flipped upside
+down or left to right, and turned by a quarter turn. A transform changes
+only the set of marked cells and leaves the sprite's cells alone —
+painting the marked range is `Ink`'s work. A mode is a pending state, so `Cancel` leaves it; a
+transform is one edit in the undo history, with the mark before and after.
 
-This RFC settles only the concept and these first modes. The mode is
+This RFC settles only the concept and this first mode. The mode is
 entered and left by a key of its own (for now `Tab`), with a mark required
 to enter it; the legend is the mode's own, and the status line shows the
 mode the editor is in. The move is the editor's ordinary move keys
@@ -31,10 +31,10 @@ cell by cell:
   mode, moves the mark over, and inks it.
 - A user marks a mouth or an ear that is one cell too high, or facing the
   wrong way: flip and turn are the same operation on the set of marked
-  cells, and both are shape edits of the mark in the same mode.
+  cells, and both are transforms of the mark in the same mode.
 - A user wants to try moving a mark a couple of cells and look at it before
-  using it: the shape edits are edits of the mark, so the move can be
-  taken back with `Undo` or `Cancel` as any edit.
+  using it: the transforms are edits of the mark, so the move can be taken
+  back with `Undo` or `Cancel` as any edit.
 
 ## Design
 
@@ -47,30 +47,30 @@ mode does. A mode is a pending state in the sense of
 the editor to its neutral state from any mode, and a mode that a later RFC
 adds is a pending state too.
 
-What a mode acts on is the mark: the marked cells are the shape a shape
-edit works on. Entering the mode requires a mark: with no mark the key
-does nothing and says so on the message line, as `Cut` and `Paste` with no
-mark do. The mark is the shape the mode was entered to work on, so there
-is no mode to be in without one.
+What a mode acts on is the mark: the marked cells are what a transform
+works on. The mode is named **transform**. Entering the mode requires a
+mark: with no mark the key does nothing and says so on the message line,
+as `Cut` and `Paste` with no mark do. The mark is what the mode was
+entered to work on, so there is no mode to be in without one.
 
-This RFC settles one mode and one kind of edit in it: the **shape edit**
-mode, where the user moves, flips or turns the marked cells. The key that
-enters the mode is `Tab` for now (the binding RFC settles whether to keep
-it); the legend is the mode's own (see below). The shape edits are the
-ordinary move keys for `Move`, `h` and `v` for `Flip`, and `r` for `Turn`.
+This RFC settles one mode: the **transform** mode, where the user moves,
+flips or turns the marked cells. The key that enters the mode is `Tab` for
+now (the binding RFC settles whether to keep it); the legend is the mode's
+own (see below). A transform is `Move` (the ordinary move keys), `Flip`
+(`h` and `v`) or `Turn` (`r`).
 
-### Shape edits
+### Transforms
 
-A shape edit changes the set of marked cells and only that: the sprite's
+A transform changes the set of marked cells and only that: the sprite's
 cells, whether `⬛` or `⬜`, stay as they are, because what they hold has
 nothing to do with the mark. Painting the marked range is `Ink`'s work,
-not a shape edit's.
+not a transform's.
 
 - `Move` moves the mark by a step of one cell: every marked cell becomes
 the cell one step away. The step is the editor's ordinary move: the
 arrow keys and their like, one cell per press, with the cursor staying
 where it is, and a click on a cell moving the cursor there and the mark by
-the same distance. The shape keeps its orientation.
+the same distance. The mark keeps its orientation.
 - `Flip` mirrors the mark within its bounding box, left to right on `h` or
   upside down on `v`: a cell's column and row swap with the other end of
   their span (the first with the last, the second with the second-last, and
@@ -82,40 +82,40 @@ the same distance. The shape keeps its orientation.
   box's span is used as indices, so a cell lands on a cell whatever the
   parity of the sides.
 
-A shape edit that takes the mark outside the sprite drops the part that
+A transform that takes the mark outside the sprite drops the part that
 does not fit, as `Paste` does: the mark keeps only the cells inside the
-sprite. A shape edit that changes no marked cell (a `Flip` of a symmetric
+sprite. A transform that changes no marked cell (a `Flip` of a symmetric
 mark) records nothing, as an edit that changes nothing does.
 
-A shape edit does not end the mode: the mode is entered, a
-shape edit is made, and the editor stays in the mode on the new shape so
-the user can step it again. Pressing the mode's key (`Tab`) again, or
+A transform does not end the mode: the mode is entered, a transform is
+made, and the editor stays in the mode on the new mark so the user can
+step it again. Pressing the mode's key (`Tab`) again, or
 `Cancel`, leaves the mode and returns the editor to its neutral state,
 with the neutral editor's own keys and legend.
 
 ### The mode's bindings and legend
 
-A mode has its own keys and its own legend: the shape edit mode resolves
+A mode has its own keys and its own legend: the transform mode resolves
 input against its own binding table and shows its own legend rows, rather
 than the neutral editor's rows with a few added. The keys of a mode are
 therefore a namespace of their own, and the legend of the editor is one
 legend per mode, not one list shared by all. The bottom row of the legend
 names the mode, and the status line shows the same name, so a user always
-sees which mode is on.
+sees which mode is on. The name of the mode is `transform`.
 
 The mode's binding table is defined on its own, key by key, rather than
 inheriting the neutral editor's and adding to it. The few keys that have
 to work everywhere — `Undo`, `Redo` and `Quit` (and `Cancel`, which leaves
 the mode) — are bound in the mode's own table as well, with the smallest
-set that lets a user undo a shape edit or get out of the editor. A key the
+set that lets a user undo a transform or get out of the editor. A key the
 mode does not bind does nothing there.
 
 ### Undo and the history
 
-A shape edit is one edit in the undo history, with the mark before and
+A transform is one edit in the undo history, with the mark before and
 after and no cell change, as a mark-only change in
 [20261230-rfc-mark](20261230-rfc-mark.md) is. One `Undo` takes back one
-`Move` (or one `Flip`, or one `Turn`), putting the mark back. A shape edit
+`Move` (or one `Flip`, or one `Turn`), putting the mark back. A transform
 changes no cell, so the dirty flag is left as it was, as a mark change
 leaves it. Entering or leaving a mode is a pending state change and not an
 edit: it records nothing, like `Cancel`'s work.
@@ -123,15 +123,15 @@ edit: it records nothing, like `Cancel`'s work.
 ### Structure
 
 - `edit_state.rs`: `EditState` gains the mode (a field that is the neutral
-  state or the shape edit, an enum), and the shape edits `move_by`,
+  state or the transform mode, an enum), and the transforms `move_by`,
   `flip`, `turn` there. Each is a mark-only record: the mark before and
   after, no cell change. Moving in the mode is the ordinary cursor move: a
   key moves the mark without the cursor, a click moves both.
-- `edit_action.rs`: the actions `ShapeEditEnter` (to enter and leave),
+- `edit_action.rs`: the actions `TransformToggle` (to enter and leave),
   `Move`, `Flip`, `Turn`, resolved per mode as the search mode is (`h` and
   `v` for `Flip`, `r` for `Turn`, the move keys for `Move`); `apply_action`
   applies them and a `Cancel` leaves the mode.
-- `edit_render.rs`: the legend is per mode (the shape edit mode has its own
+- `edit_render.rs`: the legend is per mode (the transform mode has its own
   legend rows, the bottom row naming the mode), and the status line shows
   the mode the editor is in (nothing in the neutral state); there is no
   preview.
@@ -140,26 +140,26 @@ edit: it records nothing, like `Cancel`'s work.
 
 ## Alternatives
 
-**Shape edits as immediate keys, without a mode.** Then `Flip` and `Turn`
+**Transforms as immediate keys, without a mode.** Then `Flip` and `Turn`
 could be a key press each on the mark, as `Cut` and `Copy` are. But a
 `Move` has a direction (up, down, left, right), so the user needs a way to
-say which way; a mode makes the shape edit's keys the subject of the mode,
-and lets the user step a shape around before leaving it.
+say which way; a mode makes the transform's keys the subject of the mode,
+and lets the user step the mark around before leaving it.
 
 **A mode that changes what every key does, as Vim's modes do.** Then the
 whole keyboard means something else in the mode, and a user who enters it by
 mistake cannot draw until they leave. The mode here carries only its own
-bindings for the shape edits; the neutral editor's keys and legend are not
+bindings for the transforms; the neutral editor's keys and legend are not
 in it, and the mode has no drawing keys of its own.
 
-**A mode entered without a mark.** A mode that works on no shape is a mode
+**A mode entered without a mark.** A mode that works on no mark is a mode
 that does nothing; requiring the mark makes entering it a clear step, and
 a user with no mark hears why nothing happened.
 
-**A shape edit that writes the cells as well as the mark.** A `Move` that
+**A transform that writes the cells as well as the mark.** A `Move` that
 blanked the old cells and inked the new ones would be `Cut` plus `Paste`;
 but the mark is a set of cells and says nothing about what the sprite holds
-there, so a shape edit changes only the set, and painting the range stays
+there, so a transform changes only the set, and painting the range stays
 `Ink`'s work.
 
 ## Settled questions
@@ -167,8 +167,8 @@ there, so a shape edit changes only the set, and painting the range stays
 - The mode is entered by a key of its own (`Tab` for now), so entering is a
   visible step and the user knows what the next press acts on; the binding
   RFC decides whether `Tab` stays.
-- A shape edit does not end the mode: the editor stays in it on the new
-  shape so the user can step it again. Pressing the mode's key (`Tab`)
+- A transform does not end the mode: the editor stays in it on the new
+  mark so the user can step it again. Pressing the mode's key (`Tab`)
   again, or `Cancel`, leaves the mode and returns the neutral editor with
   its own keys and legend.
 - The status line shows the mode the editor is in, so the user sees at a
@@ -182,12 +182,12 @@ there, so a shape edit changes only the set, and painting the range stays
 - The move is the editor's ordinary move keys (one cell per press, the
   cursor staying put on a key), except that a click moves the cursor too
   and moves the mark by the same distance.
-- There is no preview of a shape edit on the screen.
-- The mark keeps the shape after a shape edit, so a second shape edit acts
-  on the same shape.
-- A shape edit changes only the set of marked cells; the sprite's cells are
-  left alone, and painting the marked range is `Ink`'s work. So a shape
-  edit records a mark-only change and leaves the dirty flag as it was.
+- There is no preview of a transform on the screen.
+- The mark keeps its cells after a transform, so a second transform acts on
+  the same mark.
+- A transform changes only the set of marked cells; the sprite's cells are
+  left alone, and painting the marked range is `Ink`'s work. So a transform
+  records a mark-only change and leaves the dirty flag as it was.
 - `Flip` is `h` (left to right) and `v` (upside down); `Turn` is `r`, a
   quarter turn clockwise, 90 degrees per press.
 - Entering the mode with no mark does nothing and says so on the message
