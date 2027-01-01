@@ -1,12 +1,14 @@
-# RFC: Mark tools — pick the marked cells with a line, a rectangle, a lasso or a bucket
+# RFC: Mark tools — pick the marked cells with a point, a line, a rectangle, a lasso or a bucket
 
 ## Summary
 
 `utu edit` gains **mark tools**: ways of picking the cells of a mark that
-are more than one cell at a time. The first tools are a straight line
-between two points, a rectangle between two corners, a lasso that follows
-the cursor along a path, and a bucket that marks the connected region of
-one pixel colour that the cursor's cell belongs to. A tool is what the
+are more than one cell at a time. The tools are a point (the cell under
+the cursor, toggled as it is today), a straight line between two points,
+a rectangle between two corners in two kinds (its outline only, and
+filled), a lasso that follows the cursor along a path, and a bucket that
+marks the connected region of one pixel colour that the cursor's cell
+belongs to. `Cancel` is not a tool: it drops the pick in progress. A tool is what the
 editor always has: in the neutral editor one of the tools is active, and
 the user switches to another tool with a key; the active tool's press and
 click are how the user sets the two ends (or walks the path, or points at
@@ -28,8 +30,10 @@ only way to pick a cell is one press per cell, which is slow for a shape:
 - A user wants to move a long horizontal line of ink (a mouth, a hat brim)
   one cell down. Marking sixteen cells one at a time is sixteen presses; a
   straight-line tool picks them in two.
-- A user wants to cut a 6 by 4 block out of a sprite. A rectangle tool picks
-  the block in two corners.
+- A user wants to cut a 6 by 4 block out of a sprite. A filled rectangle
+  tool picks the block in two corners.
+- A user wants to move only the outline of a box without its inside. An
+  outline rectangle tool picks the border in two corners.
 - A user wants to pick an irregular shape (an ear, a tail) whose cells do
   not make a rectangle. A lasso lets the user walk the cursor around the
   shape, and the tool marks the cells the path encloses.
@@ -62,10 +66,13 @@ in the neutral editor. The legend does not change per tool.
 
 A tool adds the cells it picks to the mark:
 
+- A point marks the cell under the cursor, or unmarks it when it is
+  already marked (the mark's cell press of today).
 - A line between two points marks every cell on the line between the two,
   both ends included.
-- A rectangle between two corners marks every cell inside the rectangle,
-  both corners included.
+- A rectangle between two corners marks the rectangle's outline, both
+  corners included, or every cell inside the rectangle, both corners
+  included, in the filled kind.
 - A lasso marks every cell inside the path the cursor walked, as a closed
   region: the path is closed from its last point back to its first.
 - A bucket marks every cell connected to the cursor's cell by cells of the
@@ -81,12 +88,20 @@ before and after, as [20261230-rfc-mark](20261230-rfc-mark.md) settles.
 
 ### The tools
 
+The tools are `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket`.
+
+- **Point**: one press marks the cell under the cursor, or unmarks it when
+  it is already marked, and the pick finishes at once. This is the mark's
+  cell press of [20261230-rfc-mark](20261230-rfc-mark.md) as a tool.
 - **Line**: the first press sets one end, the second press sets the other,
   and the pick finishes. The cursor moves between the two presses without
   changing the mark.
-- **Rectangle**: the first press sets one corner, the second press sets the
-  opposite corner, and the pick finishes. Both corners and every cell
-  between them are marked.
+- **Rect**: the first press sets one corner, the second press sets the
+  opposite corner, and the pick finishes. Only the outline of the
+  rectangle is marked: the cells on its four sides between the corners,
+  the corners included.
+- **FillRect**: the same two corners and the same pick as `Rect`, but
+  every cell inside the rectangle is marked as well.
 - **Lasso**: the user walks the cursor, each move adding a point to the path,
   and finishes the pick with a press; the path closes from the last point
   back to the first, and the cells inside the path are marked.
@@ -105,8 +120,8 @@ marks that one cell. A tool that picks cells already in the mark leaves the
 mark as it was and records nothing, as an edit that changes nothing does.
 
 When a tool finishes its pick, the next press starts a new pick with the
-same active tool (its points are empty again), or the user switches to
-another tool first, or uses the mark's cell press for one cell.
+same active tool (its points are empty again, and `Point` marks the cell
+under the cursor again), or the user switches to another tool first.
 
 ### Undo and the history
 
@@ -120,6 +135,8 @@ not recorded, as a cursor move is not recorded anywhere.
 - `edit_state.rs`: `EditState` gains the active tool (a field that is one
   of the tools at all times, and the points the active tool has taken so
   far for the current pick), and the tools pick their cells there.
+  `Point` is the mark's cell press (`Mark`) as a tool: it toggles the cell
+  under the cursor, so the neutral editor's `Enter` is `Point`'s press.
   The bucket's region search reads the sprite's cells. The pick is recorded the same way the other mark
   changes are: the mark before and after, in one `UndoStep`.
 - `edit_action.rs`: the actions that switch the active tool and that set
@@ -159,8 +176,14 @@ an edit that ends the mark.
 
 **A lasso that marks the cells the path touches, not the cells inside it.**
 Then a lasso along the edge of a shape would mark only the edge, which is
-the same as a rectangle around it; a user who walks around a shape means
+the same as a `Rect` around it; a user who walks around a shape means
 the cells inside the path.
+
+**One rectangle tool with a key that toggles a filled or an outline
+rectangle.** Then the tools would be one `Rect` and a setting shared by
+the editor. But a filled rectangle and an outline rectangle are two
+picks the user chooses by what the mark is for, and two tools make the
+choice in the same switch as the other tools.
 
 **A bucket that looks at marks instead of pixels.** A bucket is the point
 fill of a sprite editor: it grows over the cells of one colour. A bucket
