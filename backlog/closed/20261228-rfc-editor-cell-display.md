@@ -48,3 +48,8 @@ None named yet.
 
 ## Outcome
 
+Considered and not taken up: the editor still shows the fixed `⬛` and `⬜`
+cells. Choosing the glyph pair is the user's own setting in the terminal and
+font, and it is a heavy thing to specify well; the need is not yet clear
+enough to settle it.
+

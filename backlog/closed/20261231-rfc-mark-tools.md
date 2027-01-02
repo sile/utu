@@ -21,16 +21,16 @@ and the tool adds the pick's cells to the mark. A tool that takes more
 than one point may also have a key of its own to finish its pick: the
 stroke does. A
 tool is not a mode in the sense of
-[20261231-rfc-mark-modes](20261231-rfc-mark-modes.md): it has no legend of
+[20261231-rfc-mark-modes](../closed/20261231-rfc-mark-modes.md): it has no legend of
 its own and only the interpretation of a press or a click changes with the
 tool. The mark's core is in
-[20261230-rfc-mark](20261230-rfc-mark.md); this RFC settles the tools, not
+[20261230-rfc-mark](../closed/20261230-rfc-mark.md); this RFC settles the tools, not
 the keys (which are picked where each tool is implemented), and not the
 shape edits of the mark.
 
 ## Motivation
 
-[20261230-rfc-mark](20261230-rfc-mark.md) settles that a mark is a set of
+[20261230-rfc-mark](../closed/20261230-rfc-mark.md) settles that a mark is a set of
 cells and leaves how the user picks the cells to its own RFCs. Today the
 only way to pick a cell is one press per cell, which is slow for a shape:
 
@@ -65,7 +65,7 @@ neutral editor: the neutral editor always has an active tool, and the user
 switches to another tool with a key. There is no neutral state without a
 tool, and no step of entering or leaving a tool; switching replaces the
 active tool. A mode (the transform mode of
-[20261231-rfc-mark-modes](20261231-rfc-mark-modes.md), and any later mode)
+[20261231-rfc-mark-modes](../closed/20261231-rfc-mark-modes.md), and any later mode)
 has no tools: a tool is a thing of the neutral state, not of a mode. The
 tool that is active by default is `Point`, which is the cell press the mark
 already has; the keys that switch between tools are the digits `0` to `4`,
@@ -74,7 +74,7 @@ The keys are settled where the tools are implemented; this RFC
 settles the tools, not the keys.
 
 A tool is not a **mode**. A mode, as
-[20261231-rfc-mark-modes](20261231-rfc-mark-modes.md) settles it, has its own
+[20261231-rfc-mark-modes](../closed/20261231-rfc-mark-modes.md) settles it, has its own
 keys and its own legend, so the whole keyboard means something else in it.
 A tool keeps the neutral editor's keys and legend. The tool changes the
 meaning of two things of the neutral editor:
@@ -89,7 +89,7 @@ editor's `click-mark` state is on it is also the same as `Enter` there:
 the cursor goes to the clicked cell and the tool's press acts on that
 cell, as `Enter` would. With `click-mark` off, as it is by default, a
 click is the cursor move alone. See
-[20270102-rfc-click-mark](20270102-rfc-click-mark.md).
+[20270102-rfc-click-mark](../closed/20270102-rfc-click-mark.md).
 
 Every other key does what it does in the neutral editor, and the legend
 does not change per tool.
@@ -110,7 +110,7 @@ A tool adds the cells it picks to the mark:
 
 A tool's press is one mark change: the cells it picks at that press are
 added to the mark and recorded in the undo history as a mark change with
-the mark before and after, as [20261230-rfc-mark](20261230-rfc-mark.md)
+the mark before and after, as [20261230-rfc-mark](../closed/20261230-rfc-mark.md)
 settles. The first press of `Line` and `Rect` picks the one cell it is
 set on and adds it to the mark as `Point` marks its cell; the
 second press picks the rest of the shape and adds it too, as a second
@@ -130,7 +130,7 @@ The tools are `Point`, `Line`, `Rect`, `Bucket` and `Stroke`.
 
 - **Point**: one press marks the cell under the cursor, or unmarks it when
   it is already marked, and the pick finishes at once. This is the mark's
-  cell press of [20261230-rfc-mark](20261230-rfc-mark.md) as a tool.
+  cell press of [20261230-rfc-mark](../closed/20261230-rfc-mark.md) as a tool.
 - **Line**: the first press sets one end, marks that cell in the mark and
   the pick stays open; the second press sets the other end, marks the
   cells of the line between the two ends and the pick finishes. The cursor
@@ -243,7 +243,7 @@ not with each move of the cursor.
   more: a tool's legend is the neutral editor's, as a tool is not a mode. A
   preview of the cells a tool would pick is not part of this cut.
 - `app.rs`: where the editor resolves a click to `CursorTo`, it resolves it to the `Enter` action of the neutral editor as well when the `click-mark` state is on, so a click on a cell moves the cursor there and does what `Enter` would; with `click-mark` off, the click is the cursor move alone. See
-  [20270102-rfc-click-mark](20270102-rfc-click-mark.md).
+  [20270102-rfc-click-mark](../closed/20270102-rfc-click-mark.md).
 
 ## Alternatives
 
@@ -320,37 +320,9 @@ edge is the common crossing and stays inside the outline.
 
 ## Outcome
 
-<!-- NOKORI_TODO: the one section written later, when `nokori close` moves
-this file. It stays empty while the RFC is open, this comment and all, and
-the comment is deleted in the same edit that writes the section -- which is
-the close, since `close` refuses a file whose outcome is still empty.
-
-The sections above are written before the item moves: by the time `nokori
-close` moves this file, they are written and their comments are gone.
-
-Those sections may be rewritten as long as the item is open, as often as the
-understanding changes. What they may not become is a description of work
-already done.
-
-Say whether the RFC was accepted or rejected, and why. When it is accepted,
-name the change that implements it, or the item that does, if the work happens
-somewhere else.
-
-To refer to another item, link it:
-[20261114-bug-empty-input](../closed/20261114-bug-empty-input.md). Link only an item
-that is already closed: never link one that is still open, not even as
-background. The rule is about this section and not the file: a closed item
-may not cite an open one, while an open item may cite either, so a section
-above this one may link an open item. Run `nokori explain references` for the
-paths and the rule.
-
-An accepted RFC can still be overturned later. Say so in the later item and
-cite this one; do not edit this file afterwards to follow it.
-
-Once this section is written, treat the file as closed: do not
-edit any part of it again, and append nothing later. If something turns up
-later, leave the file as it is and open a new item that cites this one and
-acts on it.
-
-Delete this comment in the same edit that writes the section, and commit both
-together with the move. -->
+Accepted and built: `EditState` has the active tool and the pick, `press`,
+`finish_stroke`, `fill` and the tools' searches; `edit_action.rs` has
+`SwitchTool`, `Press`, `FinishPick` and `apply_click`; `edit_render.rs` draws
+the tool rows of the legend and the status line. The keys are `0` to `4` for
+the tools, `Enter` presses, `d` finishes the stroke, `F` fills and `k` toggles
+click-mark. The lasso and `FillRect` were built and removed again.

@@ -7,9 +7,9 @@ basics the phase 2 RFC settles, starting from undo: `Space` writes ink and
 `Backspace` writes a blank cell (replacing the toggle), and undo/redo
 record every edit. The mark, `Ink` and `Blank` over a mark,
 `Cut`/`Copy`/`Paste` and `Cancel` build on that undo and are in
-[20261231-plan-mark.md](20261231-plan-mark.md); this plan ends before they
+[20261231-plan-mark.md](../closed/20261231-plan-mark.md); this plan ends before they
 begin. The RFC is
-[20261230-rfc-edit-phase2.md](../open/20261230-rfc-edit-phase2.md); the details
+[20261230-rfc-edit-phase2.md](../closed/20261230-rfc-edit-phase2.md); the details
 it leaves small — the key bindings, the legend rows, the history bound — are
 settled here, as the implementation goes.
 
@@ -76,16 +76,20 @@ key for it.
   the step that adds each action, and changes them there if another key
   turns out better. There is no separate binding RFC.
 - The history bound is settled in
-  [20261230-rfc-undo-scope-and-history-limit.md](../open/20261230-rfc-undo-scope-and-history-limit.md):
+  [20261230-rfc-undo-scope-and-history-limit.md](../closed/20261230-rfc-undo-scope-and-history-limit.md):
   1000 edits. Undo includes the mark as the same RFC says; the details of
   what each edit records and returns are settled in the step that adds the
-  mark in [20261231-plan-mark.md](20261231-plan-mark.md).
+  mark in [20261231-plan-mark.md](../closed/20261231-plan-mark.md).
 - Quitting is `Ctrl-C` alone: a stray `q` loses unsaved edits with no
   prompt, and `q` is one mistyped key from the letters the editor now uses.
 - The mark, cut, copy, paste, cancel and everything built on them are in
-  [20261231-plan-mark.md](20261231-plan-mark.md): the steps 4 to 7 of this
+  [20261231-plan-mark.md](../closed/20261231-plan-mark.md): the steps 4 to 7 of this
   plan moved there when the mark's own RFCs arrived, and this plan ends with
   undo and redo.
 
 ## Outcome
 
+The phase 2 plan is built: `q` no longer quits and `Ctrl-C` alone does,
+`Space` and `Backspace` write ink and blank, the undo history and undo/redo
+keys are in, and the legend shows the new rows. The rest of the mark's work
+was moved to the mark plan and built there.

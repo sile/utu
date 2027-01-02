@@ -57,12 +57,12 @@ scatter of cells, not only a rectangle), which is what a sprite edit wants:
 the cells of a face are not a rectangle. How the user picks the cells of a
 mark (a key on the cell under the cursor, a line, a rectangle) is means that
 can be added one by one; the core of the mark is in
-[20261230-rfc-mark](20261230-rfc-mark.md).
+[20261230-rfc-mark](../closed/20261230-rfc-mark.md).
 
 A mark is dropped when the session changes what is marked by cut/paste or by
 cancel. It changes no cell, but undo does step back through it: what undo
 takes back, and the length of the history, is settled in
-[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
+[20261230-rfc-undo-scope-and-history-limit](../closed/20261230-rfc-undo-scope-and-history-limit.md).
 
 A **pending state** is something the user started and has not yet been
 finished: a mark is one, and a paste waiting for a key would be another if
@@ -95,7 +95,7 @@ marked cell and clear the mark in one edit (cancel clears it without the
 fill; cut and paste move it). The mark is part of what undo
 likewise takes back (and so would a later edit like a flip); the history's
 length is 1000 edits. Both are settled in
-[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md).
+[20261230-rfc-undo-scope-and-history-limit](../closed/20261230-rfc-undo-scope-and-history-limit.md).
 
 `Cancel` is the editor's general cancel, as Emacs's `C-g`: a user who wants to
 break off what they are doing gets a neutral state to start again from. What
@@ -116,13 +116,13 @@ Undo is a history of the edits the user made, newest last. Each record is
 what the edit changed, not a copy of the grid, so a record is small however
 large the sprite is. A cursor move is not an edit and is not recorded. The
 mark is part of what undo takes back, and the details of what a record holds
-are settled with the mark in [20261230-rfc-mark](20261230-rfc-mark.md).
+are settled with the mark in [20261230-rfc-mark](../closed/20261230-rfc-mark.md).
 
 A new edit clears the redo stack. Undo moves the newest record to redo and
 puts what it changed back; redo moves it back and puts it in again. A press
 that changes nothing records nothing. How long the history is kept and that
 undo includes the mark are settled in
-[20261230-rfc-undo-scope-and-history-limit](20261230-rfc-undo-scope-and-history-limit.md):
+[20261230-rfc-undo-scope-and-history-limit](../closed/20261230-rfc-undo-scope-and-history-limit.md):
 1000 edits, and the mark as well as the cells.
 
 Undo after a save: the file holds what was saved, the grid holds what was
@@ -134,7 +134,7 @@ undoing past a save does not restore the file, it only moves the grid.
 There is no clipboard apart from the mark: a `utu` sprite is ink and blank
 only, so a shape is a set of cells, and the mark, itself a set of cells, is
 where a cut shape lives. The mark's core is settled in
-[20261230-rfc-mark](20261230-rfc-mark.md).
+[20261230-rfc-mark](../closed/20261230-rfc-mark.md).
 
 Cut leaves the marked cells blank and makes the cells that were ink the new
 mark, in one edit; a mark whose cells are all blank lifts nothing and
@@ -216,7 +216,7 @@ covers both.
 
 **A clipboard apart from the mark, or the terminal's clipboard (OSC 52).**
 The mark is a `utu` sprite's own place for a shape, and the reasons are in
-[20261230-rfc-mark](20261230-rfc-mark.md). A text string of `⬛`/`⬜` in the
+[20261230-rfc-mark](../closed/20261230-rfc-mark.md). A text string of `⬛`/`⬜` in the
 terminal's clipboard would leave `utu` dependent on the terminal's
 clipboard support and on the terminal's font, and a sprite shape is cells,
 not text.
@@ -242,4 +242,14 @@ separate RFCs:
 
 - A paste preview at the cursor before the shape is put down, and a paste
   that waits for a key at each cell instead of putting the shape down at once.
+
+## Outcome
+
+Accepted. Undo, redo, cancel, mark, cut, copy and paste were built in the
+library (`edit_state.rs`, `edit_action.rs`, `edit_render.rs`) with the
+plan `20261230-plan-edit-phase2`.
+The toggle was replaced by `Ink` and `Blank` (`Space` and `Backspace`), and
+the mark's core, its modes and its tools were built after them. The keys
+and the legend were settled where each action was implemented, as the RFC
+left them.
 
