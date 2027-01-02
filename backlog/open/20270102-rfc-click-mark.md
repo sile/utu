@@ -68,9 +68,12 @@ the legend toggle do.
 - `edit_state.rs`: `EditState` gains `click_mark` and a `toggle_click_mark`
   method; `fill` drops the marked-cursor exception.
 - `edit_action.rs`: a neutral action for the toggle, `k` in the neutral
-  binding table; the transform table is unchanged.
-- `app.rs`: the click resolves to the cursor move alone unless the state
-  has `click_mark` on; the existing press path stays for the on state.
+  binding table; the transform table is unchanged. A click is applied by
+  `apply_click`, a library function the app calls with the cell: it moves
+  the cursor there and, in the neutral editor with `click_mark` on, presses
+  the active tool as `Enter` does, so the rule is tested with the other
+  actions.
+- `app.rs`: the click resolves to its cell and is passed to `apply_click`.
 - `edit_render.rs`: the status line shows the state when it is on, and the
   legend gains the `k` row.
 
