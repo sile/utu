@@ -655,7 +655,16 @@ impl EditState {
                 };
                 self.add_to_mark(cells)
             }
-            Tool::Lasso | Tool::Bucket => {
+            Tool::Lasso => {
+                if self.pick.is_empty() {
+                    self.pick.push(self.cursor);
+                    return PickOutcome::Nothing;
+                }
+                let path = std::mem::take(&mut self.pick);
+                let cells = lasso_cells(&path);
+                self.add_to_mark(cells)
+            }
+            Tool::Bucket => {
                 self.pick.push(self.cursor);
                 PickOutcome::Nothing
             }
@@ -704,6 +713,7 @@ impl EditState {
     pub fn move_left(&mut self) {
         if self.cursor.x > 0 {
             self.cursor.x -= 1;
+            self.cursor_moved();
         }
     }
 
@@ -714,6 +724,7 @@ impl EditState {
             && self.cursor.x < width as i32
         {
             self.cursor.x += 1;
+            self.cursor_moved();
         }
     }
 
@@ -722,6 +733,7 @@ impl EditState {
     pub fn move_up(&mut self) {
         if self.cursor.y > 0 {
             self.cursor.y -= 1;
+            self.cursor_moved();
         }
     }
 
@@ -732,6 +744,16 @@ impl EditState {
             && self.cursor.y < height as i32
         {
             self.cursor.y += 1;
+            self.cursor_moved();
+        }
+    }
+
+    /// Called after the cursor moved. With the `Lasso` tool and a pick in
+    /// progress, the cursor's new cell is added to the path; before the
+    /// first point of the pick, a move starts nothing.
+    fn cursor_moved(&mut self) {
+        if self.tool == Tool::Lasso && !self.pick.is_empty() && self.cursor_is_in_sprite() {
+            self.pick.push(self.cursor);
         }
     }
 
@@ -758,7 +780,10 @@ impl EditState {
             x: target.x - self.cursor.x,
             y: target.y - self.cursor.y,
         };
-        self.cursor = target;
+        if target != self.cursor {
+            self.cursor = target;
+            self.cursor_moved();
+        }
         if self.mode == Mode::Transform && offset != utul::Position::ORIGIN {
             self.move_by(offset);
         }
@@ -1121,6 +1146,75 @@ fn line_cells(from: utul::Position, to: utul::Position) -> Vec<utul::Position> {
         }
     }
     cells
+}
+
+/// The cells a lasso's path picks: every cell the closed path passes
+/// through and every cell inside it.
+///
+/// The path is walked cell by cell: the points the cursor took are joined
+/// by `line_cells`, and the path closes from its last point back to its
+/// first. A cell is inside the closed path when a ray cast to the right
+/// crosses the path an odd number of times; a ray that touches a vertex is
+/// counted by the half-open rule, so a cell beside a corner is inside or
+/// outside without counting the corner twice. The cells the path passes
+/// through are added whatever the ray says.
+fn lasso_cells(path: &[utul::Position]) -> Vec<utul::Position> {
+    if path.len() < 2 {
+        return Vec::new();
+    }
+    let mut cells = Mark::new();
+    let mut edges = Vec::new();
+    for (i, &from) in path.iter().enumerate() {
+        let to = path[(i + 1) % path.len()];
+        for cell in line_cells(from, to) {
+            cells.insert(cell);
+        }
+        if from != to {
+            edges.push((from, to));
+        }
+    }
+    let Some(min_x) = path.iter().map(|p| p.x).min() else {
+        return cells.into_iter().collect();
+    };
+    let Some(max_x) = path.iter().map(|p| p.x).max() else {
+        return cells.into_iter().collect();
+    };
+    let Some(min_y) = path.iter().map(|p| p.y).min() else {
+        return cells.into_iter().collect();
+    };
+    let Some(max_y) = path.iter().map(|p| p.y).max() else {
+        return cells.into_iter().collect();
+    };
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let cell = utul::Position { x, y };
+            if cells.contains(&cell) {
+                continue;
+            }
+            if inside_path(&edges, x, y) {
+                cells.insert(cell);
+            }
+        }
+    }
+    cells.into_iter().collect()
+}
+
+/// Whether the cell at `x`, `y` is inside the closed path made of `edges`:
+/// a ray cast to the right crosses the path an odd number of times.
+fn inside_path(edges: &[(utul::Position, utul::Position)], x: i32, y: i32) -> bool {
+    let mut crossings = 0;
+    for &(from, to) in edges {
+        let (x1, y1) = (from.x, from.y);
+        let (x2, y2) = (to.x, to.y);
+        if (y1 > y) == (y2 > y) {
+            continue;
+        }
+        let cross_x = x1 + (y - y1) * (x2 - x1) / (y2 - y1);
+        if cross_x > x {
+            crossings += 1;
+        }
+    }
+    crossings % 2 == 1
 }
 
 /// The cells of the rectangle between `from` and `to` (opposite corners),
