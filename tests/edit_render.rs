@@ -409,6 +409,7 @@ const LEGEND_ROWS: &[&str] = &[
     "│^g cancel",
     "│u undo",
     "│^u redo",
+    "│k click-mark",
     "│s save",
     "│^c quit",
     "└──── Esc ─────",
@@ -420,7 +421,7 @@ const LEGEND_WIDTH: usize = 15;
 
 /// How many rows the neutral editor's legend takes, the bottom border
 /// included.
-const LEGEND_ROWS_COUNT: usize = 23;
+const LEGEND_ROWS_COUNT: usize = 24;
 
 #[test]
 fn the_legend_is_drawn_in_the_top_right_corner() {
@@ -520,6 +521,34 @@ fn the_status_line_shows_the_mode_when_not_neutral() {
 }
 
 #[test]
+fn the_status_line_shows_click_mark_while_it_is_on() {
+    in_scratch(|| {
+        let path = write("click_mark_status.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        let size = tuinix::Size { rows: 4, cols: 64 };
+        let status = |state: &utu::EditState| {
+            let frame = utu::EditScreen::new(state, size).frame();
+            row_cells(&frame, 2)
+                .into_iter()
+                .map(|(_, c)| c)
+                .collect::<String>()
+        };
+        assert_eq!(
+            status(&state).trim_end(),
+            "[click_mark_status.json:1:1] dot point",
+            "the default off state shows nothing"
+        );
+
+        state.toggle_click_mark();
+        assert_eq!(
+            status(&state).trim_end(),
+            "[click_mark_status.json:1:1] dot point click-mark"
+        );
+    });
+}
+
+#[test]
 fn the_legend_is_hidden_when_it_is_toggled_off_and_shown_again() {
     in_scratch(|| {
         let path = write("legend_toggle.json", TWO_BY_TWO);
@@ -547,7 +576,7 @@ fn the_legend_is_not_drawn_when_the_screen_cannot_hold_it_whole() {
         let path = write("no_legend.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // The legend is 23 rows by 15 columns: a 22-row screen is too short.
+        // The legend is 24 rows by 15 columns: a 23-row screen is too short.
         let size = tuinix::Size {
             rows: LEGEND_ROWS_COUNT - 1,
             cols: 20,
@@ -608,18 +637,21 @@ fn the_legend_leaves_the_status_line_and_message_line_alone() {
         let path = write("legend_lines.json", TWO_BY_TWO);
         let state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
-        // 27 rows hold the 23-row legend and the 2 lower bands: the legend
-        // paints rows 0..23, the status line is row 25, the message line row
-        // 26.
+        // 28 rows hold the 24-row legend and the 2 lower bands: the legend
+        // paints rows 0..24, the status line is row 26, the message line row
+        // 27.
         let rows = LEGEND_ROWS_COUNT + 4;
         let size = tuinix::Size { rows, cols: 40 };
         let frame = utu::EditScreen::new(&state, size).frame();
-        let status: String = row_cells(&frame, 25).into_iter().map(|(_, c)| c).collect();
+        let status: String = row_cells(&frame, rows - 2)
+            .into_iter()
+            .map(|(_, c)| c)
+            .collect();
         assert!(
             status.starts_with("[legend_lines.json:1:1] dot point"),
             "{status:?}"
         );
-        assert!(row_cells(&frame, 26).iter().all(|(_, c)| *c == ' '));
+        assert!(row_cells(&frame, rows - 1).iter().all(|(_, c)| *c == ' '));
     });
 }
 

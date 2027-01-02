@@ -534,6 +534,80 @@ fn applying_a_save_or_ctrl_c_leaves_the_state_alone() {
 }
 
 #[test]
+fn k_toggles_click_mark() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('k'))),
+        Some(EditAction::Neutral(NeutralAction::ToggleClickMark))
+    );
+}
+
+#[test]
+fn applying_toggle_click_mark_flips_it_back_and_forth_and_records_nothing() {
+    in_scratch(|| {
+        let path = write("click_mark.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        assert!(!state.is_click_mark(), "click-mark starts off");
+
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::ToggleClickMark),
+        );
+        assert!(state.is_click_mark());
+        assert_eq!(state.undo_len(), 0, "the toggle records nothing");
+        assert!(!state.is_dirty(), "the toggle changes no cell");
+
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::ToggleClickMark),
+        );
+        assert!(!state.is_click_mark());
+    });
+}
+
+#[test]
+fn a_click_moves_the_cursor_and_presses_only_with_click_mark_on() {
+    in_scratch(|| {
+        let path = write("click_mark_click.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        let cell = utul::Position { x: 1, y: 1 };
+
+        // The default off state: the click is the cursor move alone.
+        utu::apply_click(&mut state, cell);
+        assert_eq!(state.cursor(), cell);
+        assert!(state.marked().is_empty(), "the click marked nothing");
+
+        // With click-mark on, the click presses the active tool, `Point`.
+        state.toggle_click_mark();
+        utu::apply_click(&mut state, cell);
+        assert_eq!(state.cursor(), cell);
+        assert_eq!(state.marked(), [cell], "the click toggled the cell");
+
+        // The transform mode has no click press even when click-mark is on:
+        // the click moves the cursor and the mark together, the mark
+        // keeping its shape, and marks nothing by pressing the tool.
+        state.move_to(utul::Position::ORIGIN);
+        state.mark();
+        state.toggle_transform();
+        assert_eq!(state.mode(), utu::Mode::Transform);
+        utu::apply_click(&mut state, cell);
+        assert_eq!(state.cursor(), cell);
+        assert_eq!(
+            state.marked(),
+            [cell],
+            "the click moved the mark with the cursor and pressed nothing"
+        );
+    });
+}
+
+#[test]
+fn k_does_nothing_in_the_transform_mode() {
+    assert_eq!(
+        utu::transform_action_for_input(&key(KeyCode::Char('k'))),
+        None
+    );
+}
+
+#[test]
 fn applying_toggle_legend_flips_the_legend_back_and_forth() {
     in_scratch(|| {
         let path = write("legend.json", TWO_BY_TWO);

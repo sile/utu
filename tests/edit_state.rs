@@ -886,6 +886,30 @@ fn the_editor_starts_neutral_and_the_transform_mode_needs_a_mark() {
 }
 
 #[test]
+fn click_mark_is_toggled_in_the_neutral_editor_and_does_nothing_in_the_transform_mode() {
+    in_scratch(|| {
+        let path = write("click_mark_mode.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+        assert!(!state.is_click_mark(), "click-mark starts off");
+
+        state.toggle_click_mark();
+        assert!(state.is_click_mark());
+
+        state.mark();
+        state.toggle_transform();
+        state.toggle_click_mark();
+        assert!(
+            state.is_click_mark(),
+            "the transform mode has no click press"
+        );
+
+        state.toggle_transform();
+        state.toggle_click_mark();
+        assert!(!state.is_click_mark());
+    });
+}
+
+#[test]
 fn cancel_leaves_the_transform_mode_and_clears_the_mark() {
     in_scratch(|| {
         let path = write("mode_cancel.json", TWO_BY_TWO);

@@ -69,6 +69,7 @@ const LEGEND: &[&str] = &[
     "│^g cancel",
     "│u undo",
     "│^u redo",
+    "│k click-mark",
     "│s save",
     "│^c quit",
     "└──── Esc ─────",
@@ -256,7 +257,8 @@ impl<'state> EditScreen<'state> {
     /// video across the whole width: the item's name, the path, the cursor's
     /// row and column (1-based) in the `[path:row:col]` style, a `*` while
     /// there are unsaved changes, the active tool's name in the neutral
-    /// editor, and the mode's name when not neutral.
+    /// editor, `click-mark` while it is on, and the mode's name when not
+    /// neutral.
     ///
     /// The text is cut at the right edge, and the reverse video is padded
     /// across the width so the row reads as a bar.
@@ -275,7 +277,12 @@ impl<'state> EditScreen<'state> {
             Mode::Neutral => tool_name(self.state.tool()),
             Mode::Transform => "transform",
         };
-        let text = format!("[{path}:{y}:{x}] {name}{dirty} {mode}");
+        let click_mark = if self.state.is_click_mark() {
+            " click-mark"
+        } else {
+            ""
+        };
+        let text = format!("[{path}:{y}:{x}] {name}{dirty} {mode}{click_mark}");
         let width = frame.size().cols;
         let mut at = tuinix::Position { row, col: 0 };
         for c in text.chars().take(width) {

@@ -10,7 +10,7 @@
 //! [`TransformAction`]; each mode's binding table is its own, so a key the
 //! mode does not bind does nothing there.
 
-use crate::edit_state::{EditState, PickOutcome, Tool};
+use crate::edit_state::{EditState, Mode, PickOutcome, Tool};
 
 /// One thing the user asked the neutral editor to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,9 +37,11 @@ pub enum NeutralAction {
     Fill,
     /// Switch the neutral editor's active tool.
     SwitchTool(Tool),
-    /// The active tool's press at the cell under the cursor: `Enter` and
-    /// the second half of a click.
+    /// The active tool's press at the cell under the cursor: `Enter`, and
+    /// the second half of a click while `click-mark` is on.
     Press,
+    /// Turn a click pressing the active tool as `Enter` does on and off.
+    ToggleClickMark,
     /// Blank every marked cell and leave the ink cells as the mark.
     Cut,
     /// Lift the ink cells into the mark without changing any cell.
@@ -116,9 +118,10 @@ pub enum EditAction {
 /// blank cell; `Enter` is the active tool's press, `0` to `4` switch the
 /// tool (`Point`, `Line`, `Rect`, `Lasso`, `Bucket`); `F` fills the
 /// unmarked area the cursor points at with mark; `x` cuts,
-/// `c` copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g`
-/// cancels; `Tab` enters the transform mode; `s` saves; `Esc` toggles the
-/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing
+/// `c` copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `k` toggles
+/// whether a click presses the tool; `Ctrl-g` cancels; `Tab` enters the
+/// transform mode; `s` saves; `Esc` toggles the legend; `Ctrl-C` quits,
+/// and no other key does. Mouse input does nothing
 /// either, which `app.rs` resolves by position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     neutral_action_for_input(input).map(EditAction::Neutral)
@@ -173,6 +176,7 @@ fn neutral_action_for_input(input: &tuinix::Input) -> Option<NeutralAction> {
         tuinix::KeyCode::Char('c') => Some(NeutralAction::Copy),
         tuinix::KeyCode::Char('y') => Some(NeutralAction::Paste),
         tuinix::KeyCode::Char('u') => Some(NeutralAction::Undo),
+        tuinix::KeyCode::Char('k') => Some(NeutralAction::ToggleClickMark),
         tuinix::KeyCode::Tab => Some(NeutralAction::TransformToggle),
         tuinix::KeyCode::Char('s') => Some(NeutralAction::Save),
         tuinix::KeyCode::Escape => Some(NeutralAction::ToggleLegend),
@@ -239,6 +243,23 @@ pub fn apply_action(state: &mut EditState, action: EditAction) -> Option<EditRep
     }
 }
 
+/// Applies a left click on the sprite's cell `cell`: the cursor moves there,
+/// and in the neutral editor with `click-mark` on the click also presses the
+/// active tool there, as `Enter` does. Says what the press did for the
+/// message line, or `None` when there was none or it had nothing to say.
+///
+/// The click is resolved here rather than in `app.rs` so that the rule
+/// `click-mark` settles is tested with the other actions: the transform
+/// mode has no click press, and with `click-mark` off the click is the
+/// cursor move alone.
+pub fn apply_click(state: &mut EditState, cell: utul::Position) -> Option<EditReport> {
+    state.move_to(cell);
+    if state.mode() == Mode::Neutral && state.is_click_mark() {
+        return report_pick(state.press());
+    }
+    None
+}
+
 /// Applies a neutral editor's action to `state`. `Save` and `CtrlC` are left
 /// to `app.rs`, so they change nothing here.
 fn apply_neutral_action(state: &mut EditState, action: NeutralAction) -> Option<EditReport> {
@@ -266,6 +287,7 @@ fn apply_neutral_action(state: &mut EditState, action: NeutralAction) -> Option<
                 return Some(EditReport::PickDropped);
             }
         }
+        NeutralAction::ToggleClickMark => state.toggle_click_mark(),
         NeutralAction::TransformToggle => state.toggle_transform(),
         NeutralAction::Undo => state.undo(),
         NeutralAction::Redo => state.redo(),

@@ -80,9 +80,12 @@ meaning of two things of the neutral editor:
 the pick where the tool has no more points to take (the second point of
 `Line` and `Rect`, the end of `Lasso`, the one press of `Point` and
 `Bucket`).
-- A click is a cursor move to the clicked cell and the same as `Enter`
-there: the cursor goes to the clicked cell and the tool's press acts on
-that cell, as `Enter` would.
+- A click is a cursor move to the clicked cell, and when the neutral
+editor's `click-mark` state is on it is also the same as `Enter` there:
+the cursor goes to the clicked cell and the tool's press acts on that
+cell, as `Enter` would. With `click-mark` off, as it is by default, a
+click is the cursor move alone. See
+[20270102-rfc-click-mark](20270102-rfc-click-mark.md).
 
 Every other key does what it does in the neutral editor, and the legend
 does not change per tool.
@@ -233,7 +236,8 @@ not with each move of the cursor.
 - `edit_render.rs`: the legend gains the rows that switch the tools, and no
   more: a tool's legend is the neutral editor's, as a tool is not a mode. A
   preview of the cells a tool would pick is not part of this cut.
-- `app.rs`: the click becomes the cursor move plus the tool's press: where the editor resolves a click to `CursorTo`, it now also resolves it to the `Enter` action of the neutral editor, so a click on a cell moves the cursor there and does what `Enter` would.
+- `app.rs`: where the editor resolves a click to `CursorTo`, it resolves it to the `Enter` action of the neutral editor as well when the `click-mark` state is on, so a click on a cell moves the cursor there and does what `Enter` would; with `click-mark` off, the click is the cursor move alone. See
+  [20270102-rfc-click-mark](20270102-rfc-click-mark.md).
 
 ## Alternatives
 

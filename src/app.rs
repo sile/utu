@@ -201,10 +201,11 @@ impl App {
     }
 
     /// Carries out a mouse event: a left press inside the canvas is turned
-    /// into a cell of the sprite, the cursor moves there and the neutral
-    /// editor presses the tool there. Other buttons, the wheel, clicks
-    /// outside the canvas and drags are ignored without a message, so a stray
-    /// click cannot bury the message line.
+    /// into a cell of the sprite and the click is applied there, moving the
+    /// cursor and, with `click-mark` on in the neutral editor, pressing the
+    /// active tool as `Enter` does. Other buttons, the wheel, clicks
+    /// outside the canvas and drags are ignored without a message, so a
+    /// stray click cannot bury the message line.
     ///
     /// In the transform mode there is no tool: the click is the cursor move
     /// and with it the mark's move, as the mode's click is.
@@ -214,17 +215,7 @@ impl App {
         }
         let screen = utu::EditScreen::new(&self.state, self.driver.size());
         if let Some(cell) = screen.cell_at(mouse.position) {
-            utu::apply_action(
-                &mut self.state,
-                utu::EditAction::Neutral(utu::NeutralAction::CursorTo(cell)),
-            );
-            let report = match self.state.mode() {
-                utu::Mode::Neutral => utu::apply_action(
-                    &mut self.state,
-                    utu::EditAction::Neutral(utu::NeutralAction::Press),
-                ),
-                utu::Mode::Transform => None,
-            };
+            let report = utu::apply_click(&mut self.state, cell);
             self.message = report.map(report_message);
         }
     }

@@ -280,6 +280,10 @@ pub struct EditState {
     dirty: bool,
     /// Whether the legend is shown: `Esc` toggles it.
     legend_visible: bool,
+    /// Whether a left click is also the active tool's press, as `Enter`
+    /// is: `k` toggles it. Starts off, kept in memory only, and belongs to
+    /// the neutral editor alone.
+    click_mark: bool,
     /// The marked cells: the edits that work on many cells at once act on
     /// them. Starts empty.
     mark: Mark,
@@ -345,6 +349,7 @@ impl EditState {
             cursor: utul::Position::ORIGIN,
             dirty: false,
             legend_visible: true,
+            click_mark: false,
             mark: Mark::new(),
             mode: Mode::Neutral,
             tool: Tool::Point,
@@ -696,8 +701,8 @@ impl EditState {
         if !self.cursor_is_in_sprite() || self.mark.contains(&self.cursor) {
             return;
         }
-        let cells = self.flood_cells(self.cursor, |position| !self.mark.contains(&position));
         let before = self.mark.clone();
+        let cells = self.flood_cells(self.cursor, |position| !self.mark.contains(&position));
         for position in cells {
             self.mark.insert(position);
         }
@@ -801,6 +806,21 @@ impl EditState {
     /// Shows the legend when it is hidden, and hides it when it is shown.
     pub fn toggle_legend(&mut self) {
         self.legend_visible = !self.legend_visible;
+    }
+
+    /// Whether a left click is also the active tool's press, as `Enter` is.
+    /// It starts off, and `k` toggles it in the neutral editor.
+    pub fn is_click_mark(&self) -> bool {
+        self.click_mark
+    }
+
+    /// Turns a click pressing the active tool as `Enter` does on and off.
+    /// The transform mode has no click press, so it does nothing there.
+    /// Changes no cell, no mark and no pick, and records nothing.
+    pub fn toggle_click_mark(&mut self) {
+        if self.mode == Mode::Neutral {
+            self.click_mark = !self.click_mark;
+        }
     }
 
     /// Moves the cursor left by one cell, stopping at the left edge. Does
