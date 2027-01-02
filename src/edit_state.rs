@@ -80,6 +80,8 @@ struct UndoState<'a> {
     cells: &'a mut utul::SpritePixels,
     /// The mark, the set of cells the edits that work on many cells act on.
     mark: &'a mut Mark,
+    /// The points the active tool has taken for the pick in progress.
+    pick: &'a mut Vec<utul::Position>,
 }
 
 /// One thing an edit changed, with the value before and after the edit.
@@ -94,6 +96,13 @@ enum UndoStep {
         /// The mark after the edit.
         after: Mark,
     },
+    /// The pick the edit changed, as the points before and after it.
+    Pick {
+        /// The pick's points before the edit.
+        before: Vec<utul::Position>,
+        /// The pick's points after the edit.
+        after: Vec<utul::Position>,
+    },
 }
 
 impl UndoStep {
@@ -106,6 +115,7 @@ impl UndoStep {
                 }
             }
             Self::Mark { before, .. } => *state.mark = before.clone(),
+            Self::Pick { before, .. } => *state.pick = before.clone(),
         }
     }
 
@@ -118,6 +128,7 @@ impl UndoStep {
                 }
             }
             Self::Mark { after, .. } => *state.mark = after.clone(),
+            Self::Pick { after, .. } => *state.pick = after.clone(),
         }
     }
 }
@@ -644,9 +655,10 @@ impl EditState {
                 PickOutcome::Picked
             }
             Tool::Line | Tool::Rect | Tool::FillRect => {
+                let pick_before = self.pick.clone();
                 if self.pick.is_empty() {
                     self.pick.push(self.cursor);
-                    return self.add_to_mark(vec![self.cursor]);
+                    return self.add_to_mark(vec![self.cursor], pick_before);
                 }
                 let first = self.pick.remove(0);
                 let cells = match self.tool {
@@ -655,20 +667,22 @@ impl EditState {
                     Tool::FillRect => rect_cells(first, self.cursor, true),
                     _ => Vec::new(),
                 };
-                self.add_to_mark(cells)
+                self.add_to_mark(cells, pick_before)
             }
             Tool::Lasso => {
+                let pick_before = self.pick.clone();
                 if self.pick.is_empty() {
                     self.pick.push(self.cursor);
-                    return self.add_to_mark(vec![self.cursor]);
+                    return self.add_to_mark(vec![self.cursor], pick_before);
                 }
                 let path = std::mem::take(&mut self.pick);
                 let cells = lasso_cells(&path);
-                self.add_to_mark(cells)
+                self.add_to_mark(cells, pick_before)
             }
             Tool::Bucket => {
                 let cells = self.bucket_cells(self.cursor);
-                self.add_to_mark(cells)
+                let pick_before = self.pick.clone();
+                self.add_to_mark(cells, pick_before)
             }
         }
     }
@@ -701,9 +715,16 @@ impl EditState {
     }
 
     /// Adds `cells` to the mark in one change, recorded as one mark change
-    /// with the mark before and after. Returns `Nothing` when the mark was
-    /// left as it was and `Picked` when the mark grew.
-    fn add_to_mark(&mut self, cells: Vec<utul::Position>) -> PickOutcome {
+    /// with the mark before and after, and with the pick as `pick_before`
+    /// before and as it now stands after when the press changed it. Returns
+    /// `Nothing` when the mark was left as it was and `Picked` when the mark
+    /// grew; a press that leaves the mark as it was records nothing, pick or
+    /// no pick.
+    fn add_to_mark(
+        &mut self,
+        cells: Vec<utul::Position>,
+        pick_before: Vec<utul::Position>,
+    ) -> PickOutcome {
         let before = self.mark.clone();
         for position in cells {
             if self.position_is_in_sprite(position) {
@@ -713,12 +734,18 @@ impl EditState {
         if self.mark == before {
             return PickOutcome::Nothing;
         }
-        self.record(Edit {
-            steps: vec![UndoStep::Mark {
-                before,
-                after: self.mark.clone(),
-            }],
-        });
+        let mut steps = vec![UndoStep::Mark {
+            before,
+            after: self.mark.clone(),
+        }];
+        let pick_after = self.pick.clone();
+        if pick_before != pick_after {
+            steps.push(UndoStep::Pick {
+                before: pick_before,
+                after: pick_after,
+            });
+        }
+        self.record(Edit { steps });
         PickOutcome::Picked
     }
 
@@ -1011,11 +1038,12 @@ impl EditState {
         dropped
     }
 
-    /// Undoes the newest edit: puts the cells and the mark it changed back
-    /// to what they held before it, and moves the record to the redo stack.
-    /// Marks the session dirty when the edit changed a cell, so that undoing
-    /// past a save brings the `*` back; a record that changed only the mark
-    /// leaves it as it was. Does nothing when there is no edit to undo.
+    /// Undoes the newest edit: puts the cells, the mark and the pick it
+    /// changed back to what they held before it, and moves the record to
+    /// the redo stack. Marks the session dirty when the edit changed a cell,
+    /// so that undoing past a save brings the `*` back; a record that
+    /// changed only the mark or the pick leaves it as it was. Does nothing
+    /// when there is no edit to undo.
     pub fn undo(&mut self) {
         let Some(edit) = self.undo.pop_back() else {
             return;
@@ -1023,6 +1051,7 @@ impl EditState {
         edit.revert(&mut UndoState {
             cells: &mut self.cells,
             mark: &mut self.mark,
+            pick: &mut self.pick,
         });
         if edit.changes_cells() {
             self.dirty = true;
@@ -1030,10 +1059,10 @@ impl EditState {
         self.redo.push(edit);
     }
 
-    /// Redoes the newest undone edit: puts the cells and the mark it changed
-    /// back to what they held after it, and moves the record back to the
-    /// undo stack. Marks the session dirty when the edit changed a cell.
-    /// Does nothing when there is nothing to redo.
+    /// Redoes the newest undone edit: puts the cells, the mark and the pick
+    /// it changed back to what they held after it, and moves the record
+    /// back to the undo stack. Marks the session dirty when the edit changed
+    /// a cell. Does nothing when there is nothing to redo.
     pub fn redo(&mut self) {
         let Some(edit) = self.redo.pop() else {
             return;
@@ -1041,6 +1070,7 @@ impl EditState {
         edit.apply(&mut UndoState {
             cells: &mut self.cells,
             mark: &mut self.mark,
+            pick: &mut self.pick,
         });
         if edit.changes_cells() {
             self.dirty = true;

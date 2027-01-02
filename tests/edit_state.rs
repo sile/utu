@@ -1396,14 +1396,49 @@ fn undo_takes_a_line_back_one_press_at_a_time() {
             [position(1, 1)],
             "one undo takes the line back and leaves the end cell"
         );
+        assert_eq!(
+            state.pick(),
+            [position(1, 1)],
+            "the end cell is the pick's first point again"
+        );
 
         state.undo();
         assert!(state.marked().is_empty(), "another takes the end cell too");
+        assert!(state.pick().is_empty(), "and the pick with it");
 
         state.redo();
         assert_eq!(state.marked(), [position(1, 1)]);
+        assert_eq!(state.pick(), [position(1, 1)]);
         state.redo();
         assert_eq!(state.marked().len(), 4);
+        assert!(state.pick().is_empty());
+    });
+}
+
+#[test]
+fn undo_after_a_line_gives_back_its_first_point_as_the_pick() {
+    in_scratch(|| {
+        let path = write("line_undo_pick.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(1, 1));
+        state.press();
+        state.move_to(position(4, 1));
+        state.press();
+        state.undo();
+
+        state.move_to(position(2, 1));
+        assert_eq!(
+            state.press(),
+            utu::PickOutcome::Picked,
+            "the next press finishes the line from the first point"
+        );
+        assert_eq!(
+            state.marked(),
+            [position(1, 1), position(2, 1)],
+            "the line runs from the first point to the new one"
+        );
     });
 }
 

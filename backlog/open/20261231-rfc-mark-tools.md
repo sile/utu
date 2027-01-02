@@ -109,10 +109,13 @@ cell it is set on and adds it to the mark as `Point` marks its cell; the
 second press picks the rest of the shape and adds it too, as a second
 record. So a line is two records: the first end on its own, and
 the line it drew; one `Undo` takes the line back and leaves the end cell
-marked, and another takes that back. The cursor moved between the presses
-is not an edit and is not recorded. `Cancel` drops the points taken so
-far, leaving the mark as it was after the presses already taken: the
-end cell stays marked.
+marked and as the pick's first point again, so the next press finishes
+the line from it; another `Undo` takes that back too. The cursor moved
+between the presses is not an edit and is not recorded. A press also
+records the pick's points before and after it, so `Undo` puts back the
+points a press's mark change ended (or started), as it puts back the
+mark. `Cancel` drops the points taken so far, leaving the mark as it was
+after the presses already taken: the end cell stays marked.
 
 ### The tools
 
@@ -181,11 +184,15 @@ no pick in progress says nothing.
 ### Undo and the history
 
 Each press of a tool is one mark change in the undo history: the mark
-before the press and the mark after it, as one record. `Undo` takes back
-the cells one press picked, so a line is two records — the first end
-cell, and the line — and one `Undo` takes the line back alone. The cursor
-moved between the presses is not an edit and is not recorded, as a cursor
-move is not recorded anywhere.
+before the press and the mark after it, as one record, together with the
+points of the pick before and after the press when the press changed
+them. `Undo` takes back the cells one press picked and puts the pick back
+to how it stood before that press, so a line is two records — the first
+end cell, and the line — and one `Undo` takes the line back alone and
+leaves the first point in the pick again. The cursor moved between the
+presses is not an edit and is not recorded, as a cursor move is not
+recorded anywhere; the pick is recorded with the press that changes it,
+not with each move of the cursor.
 
 ### Structure
 
@@ -196,7 +203,9 @@ move is not recorded anywhere.
   under the cursor, so the neutral editor's `Enter` is `Point`'s press.
   The bucket's region search reads the sprite's cells. Each press is
   recorded the same way the other mark changes are: the mark before and
-  after, in one `UndoStep`; the first press of a two-point tool records
+  after, in one `UndoStep`, and, when the press changed the pick's points,
+  the pick before and after in another `UndoStep`, so undo and redo put
+  the pick back with the mark; the first press of a two-point tool records
   the one cell it marks.
 - `edit_action.rs`: the actions that switch the active tool and that set
   a point, and `apply_action` applying them; `Cancel` drops the points of
@@ -226,6 +235,13 @@ a pick would never be in the mark before the pick finishes, and a line
 would be one record: an `Undo` would take the whole line back, with no
 way to go back to the first end alone. Each press is recorded on its own
 so `Undo` takes back one press's cells at a time.
+
+**A press recorded as the mark alone, leaving the pick out of the
+history.** Then an `Undo` after a line would take the line back and leave
+the first end cell marked, but not as a point of the pick: the next press
+would start a new line there instead of finishing the one undone. The
+pick is recorded with the press, so `Undo` gives the first point back to
+the pick.
 
 **A neutral state without any tool, and tools entered and left by a key.**
 Then the editor would be in no tool until the user entered one, and a tool
