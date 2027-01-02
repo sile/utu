@@ -6,7 +6,7 @@
 //! apart from the state it borrows, so the layout is tested without a
 //! terminal.
 
-use crate::edit_state::{EditState, Mode};
+use crate::edit_state::{EditState, Mode, Tool};
 
 /// The glyph an ink cell (`⬛`) is drawn with.
 const INK: char = '⬛';
@@ -98,6 +98,19 @@ fn legend_for(mode: Mode) -> &'static [&'static str] {
     match mode {
         Mode::Neutral => LEGEND,
         Mode::Transform => TRANSFORM_LEGEND,
+    }
+}
+
+/// The name the status line shows for the active tool: the same spelling as
+/// the tool's row in the legend.
+fn tool_name(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Point => "point",
+        Tool::Line => "line",
+        Tool::Rect => "rect",
+        Tool::FillRect => "fillrect",
+        Tool::Lasso => "lasso",
+        Tool::Bucket => "bucket",
     }
 }
 
@@ -242,8 +255,9 @@ impl<'state> EditScreen<'state> {
 
     /// Paints the status line, one row above the message line, in reverse
     /// video across the whole width: the item's name, the path, the cursor's
-    /// row and column (1-based) in the `[path:row:col]` style, and a `*`
-    /// while there are unsaved changes.
+    /// row and column (1-based) in the `[path:row:col]` style, a `*` while
+    /// there are unsaved changes, the active tool's name in the neutral
+    /// editor, and the mode's name when not neutral.
     ///
     /// The text is cut at the right edge, and the reverse video is padded
     /// across the width so the row reads as a bar.
@@ -259,10 +273,10 @@ impl<'state> EditScreen<'state> {
         let y = cursor.y + 1;
         let dirty = if self.state.is_dirty() { "*" } else { "" };
         let mode = match self.state.mode() {
-            Mode::Neutral => "",
-            Mode::Transform => " transform",
+            Mode::Neutral => tool_name(self.state.tool()),
+            Mode::Transform => "transform",
         };
-        let text = format!("[{path}:{y}:{x}] {name}{dirty}{mode}");
+        let text = format!("[{path}:{y}:{x}] {name}{dirty} {mode}");
         let width = frame.size().cols;
         let mut at = tuinix::Position { row, col: 0 };
         for c in text.chars().take(width) {

@@ -326,14 +326,14 @@ fn the_status_line_shows_the_path_position_name_and_dirty_mark() {
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         // Status row is the second row from the bottom: row 2 of 4.
-        let size = tuinix::Size { rows: 4, cols: 24 };
+        let size = tuinix::Size { rows: 4, cols: 32 };
         let frame = utu::EditScreen::new(&state, size).frame();
         let row = 2;
         let text: String = row_cells(&frame, row).into_iter().map(|(_, c)| c).collect();
-        assert!(text.starts_with("[status.json:1:1] dot"), "{text:?}");
+        assert_eq!(text.trim_end(), "[status.json:1:1] dot point");
         // The reverse video runs to the right edge, so the rest is blanks.
-        assert_eq!(text.chars().count(), 24);
-        assert!(text.trim_end().chars().count() < 24 || text.chars().all(|c| c == ' '));
+        assert_eq!(text.chars().count(), 32);
+        assert!(text.trim_end().chars().count() < 32 || text.chars().all(|c| c == ' '));
         let style = frame
             .chars()
             .find(|(p, _)| p.row == row && p.col == 0)
@@ -348,14 +348,14 @@ fn the_status_line_shows_the_path_position_name_and_dirty_mark() {
 
         let frame = utu::EditScreen::new(&state, size).frame();
         let text: String = row_cells(&frame, row).into_iter().map(|(_, c)| c).collect();
-        assert!(text.starts_with("[status.json:2:1] dot"), "{text:?}");
+        assert_eq!(text.trim_end(), "[status.json:2:1] dot point");
 
         state.move_right();
         state.ink();
 
         let frame = utu::EditScreen::new(&state, size).frame();
         let text: String = row_cells(&frame, row).into_iter().map(|(_, c)| c).collect();
-        assert!(text.starts_with("[status.json:2:2] dot*"), "{text:?}");
+        assert_eq!(text.trim_end(), "[status.json:2:2] dot* point");
     });
 }
 
@@ -505,7 +505,10 @@ fn the_status_line_shows_the_mode_when_not_neutral() {
                 .map(|(_, c)| c)
                 .collect::<String>()
         };
-        assert_eq!(status(&state).trim_end(), "[transform_status.json:1:1] dot");
+        assert_eq!(
+            status(&state).trim_end(),
+            "[transform_status.json:1:1] dot point"
+        );
 
         state.mark();
         state.toggle_transform();
@@ -613,7 +616,7 @@ fn the_legend_leaves_the_status_line_and_message_line_alone() {
         let frame = utu::EditScreen::new(&state, size).frame();
         let status: String = row_cells(&frame, 25).into_iter().map(|(_, c)| c).collect();
         assert!(
-            status.starts_with("[legend_lines.json:1:1] dot"),
+            status.starts_with("[legend_lines.json:1:1] dot point"),
             "{status:?}"
         );
         assert!(row_cells(&frame, 26).iter().all(|(_, c)| *c == ' '));
