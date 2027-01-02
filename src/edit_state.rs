@@ -665,10 +665,37 @@ impl EditState {
                 self.add_to_mark(cells)
             }
             Tool::Bucket => {
-                self.pick.push(self.cursor);
-                PickOutcome::Nothing
+                let cells = self.bucket_cells(self.cursor);
+                self.add_to_mark(cells)
             }
         }
+    }
+
+    /// The cells connected to `seed` by cells of the same pixel colour,
+    /// sharing an edge and bounded by the sprite's edge.
+    fn bucket_cells(&self, seed: utul::Position) -> Vec<utul::Position> {
+        let Some(colour) = self.pixel_at(seed) else {
+            return Vec::new();
+        };
+        let mut seen = Mark::new();
+        let mut queue = std::collections::VecDeque::new();
+        seen.insert(seed);
+        queue.push_back(seed);
+        let mut cells = Vec::new();
+        while let Some(position) = queue.pop_front() {
+            cells.push(position);
+            for (dx, dy) in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
+                let neighbour = utul::Position {
+                    x: position.x + dx,
+                    y: position.y + dy,
+                };
+                if !seen.contains(&neighbour) && self.pixel_at(neighbour) == Some(colour) {
+                    seen.insert(neighbour);
+                    queue.push_back(neighbour);
+                }
+            }
+        }
+        cells
     }
 
     /// Adds `cells` to the mark in one change, recorded as one mark change

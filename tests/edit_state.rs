@@ -1592,6 +1592,83 @@ fn cancelling_a_lasso_mid_path_leaves_the_mark_as_it_was() {
     });
 }
 
+/// A seven by seven sprite named `box`: a closed 5 by 5 ink ring around a
+/// blank 3 by 3 middle, with a blank border around the ring.
+const SEVEN_BY_SEVEN_BOX: &str = r#"[{"utul":"0.1"},
+    {"type":"sprite","name":"box","pixels":["⬜⬜⬜⬜⬜⬜⬜","⬜⬛⬛⬛⬛⬛⬜","⬜⬛⬜⬜⬜⬛⬜","⬜⬛⬜⬜⬜⬛⬜","⬜⬛⬜⬜⬜⬛⬜","⬜⬛⬛⬛⬛⬛⬜","⬜⬜⬜⬜⬜⬜⬜"]}]"#;
+
+#[test]
+fn a_bucket_inside_an_outline_marks_the_region() {
+    in_scratch(|| {
+        let path = write("bucket_inside.json", SEVEN_BY_SEVEN_BOX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Bucket);
+        state.move_to(position(2, 2));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        let marked = state.marked();
+        assert_eq!(marked.len(), 9, "the 3 by 3 inside of the outline");
+        for y in 2..=4 {
+            for x in 2..=4 {
+                assert!(marked.contains(&position(x, y)));
+            }
+        }
+    });
+}
+
+#[test]
+fn a_bucket_on_the_background_marks_around_the_sprite() {
+    in_scratch(|| {
+        let path = write("bucket_background.json", SEVEN_BY_SEVEN_BOX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Bucket);
+        state.move_to(position(0, 0));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        let marked = state.marked();
+        assert!(marked.contains(&position(0, 0)));
+        assert!(marked.contains(&position(6, 6)));
+        assert!(
+            !marked.contains(&position(3, 3)),
+            "the inside does not leak"
+        );
+    });
+}
+
+#[test]
+fn a_bucket_over_an_already_marked_region_records_nothing() {
+    in_scratch(|| {
+        let path = write("bucket_already.json", SEVEN_BY_SEVEN_BOX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Bucket);
+        state.move_to(position(3, 3));
+        state.press();
+        let before = state.undo_len();
+
+        assert_eq!(state.press(), utu::PickOutcome::Nothing);
+        assert_eq!(state.undo_len(), before);
+    });
+}
+
+#[test]
+fn a_bucket_does_not_cross_a_diagonal_join() {
+    in_scratch(|| {
+        // Two ink cells touching only at a corner: a bucket on one must not
+        // reach the other.
+        let diagonal = r#"[{"utul":"0.1"},
+    {"type":"sprite","name":"diag","pixels":["⬛⬜","⬜⬛"]}]"#;
+        let path = write("bucket_diagonal.json", diagonal);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Bucket);
+        state.move_to(position(0, 0));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert!(state.marked().contains(&position(0, 0)));
+        assert!(!state.marked().contains(&position(1, 1)));
+    });
+}
+
 #[test]
 fn a_point_press_marks_and_unmarks_the_cursor_cell() {
     in_scratch(|| {
