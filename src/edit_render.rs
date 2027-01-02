@@ -60,6 +60,8 @@ const LEGEND: &[&str] = &[
     "│1 line",
     "│2 rect",
     "│3 bucket",
+    "│4 stroke",
+    "│d mark-done",
     "│F fill",
     "│⇥ transform",
     "│x cut",
@@ -109,6 +111,7 @@ fn tool_name(tool: Tool) -> &'static str {
         Tool::Line => "line",
         Tool::Rect => "rect",
         Tool::Bucket => "bucket",
+        Tool::Stroke => "stroke",
     }
 }
 

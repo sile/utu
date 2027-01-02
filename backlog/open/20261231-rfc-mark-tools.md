@@ -1,4 +1,4 @@
-# RFC: Mark tools — pick the marked cells with a point, a line, a rectangle or a bucket
+# RFC: Mark tools — pick the marked cells with a point, a line, a rectangle, a bucket or a stroke
 
 ## Summary
 
@@ -7,7 +7,8 @@ are more than one cell at a time. The tools are a point (the cell under
 the cursor, toggled as it is today), a straight line between two points,
 a rectangle between two corners (its outline only), and a bucket that marks
 the connected region of one pixel colour that the cursor's cell belongs
-to. A line marks the cells its path passes through, and only those.
+to, and a stroke that joins a series of points in the order they were set.
+A line marks the cells its path passes through, and only those.
 Filling the
 mark's own interior is not a tool but a neutral editor's action (`Fill`):
 it marks the unmarked cells connected to the cursor's cell, bounded by the
@@ -16,7 +17,9 @@ mark and the sprite's edge, as the bucket marks the region of one colour.
 editor always has: in the neutral editor one of the tools is active, and
 the user switches to another tool with a key; the active tool's press and
 click are how the user sets the points of the pick (or points at a cell),
-and the tool adds the pick's cells to the mark. A
+and the tool adds the pick's cells to the mark. A tool that takes more
+than one point may also have a key of its own to finish its pick: the
+stroke does. A
 tool is not a mode in the sense of
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md): it has no legend of
 its own and only the interpretation of a press or a click changes with the
@@ -46,6 +49,9 @@ only way to pick a cell is one press per cell, which is slow for a shape:
   the head's ink line, the background around the sprite. A rectangle would
   catch the outline too; a bucket marks the region of one pixel colour that
   the cursor's cell belongs to, so the outline (another colour) bounds it.
+- A user wants to pick a path that turns (a curl, a tail, a zigzag): a line
+  has only two ends, and a rectangle is straight. A stroke takes any number
+  of points in turn, marking each line from one point to the next.
 
 Each of these is the same mark as a scatter picked one press per cell; only
 the way the cells get into the mark differs.
@@ -62,8 +68,8 @@ active tool. A mode (the transform mode of
 [20261231-rfc-mark-modes](20261231-rfc-mark-modes.md), and any later mode)
 has no tools: a tool is a thing of the neutral state, not of a mode. The
 tool that is active by default is `Point`, which is the cell press the mark
-already has; the keys that switch between tools are the digits `0` to `3`,
-which pick `Point`, `Line`, `Rect` and `Bucket` in that order.
+already has; the keys that switch between tools are the digits `0` to `4`,
+which pick `Point`, `Line`, `Rect`, `Bucket` and `Stroke` in that order.
 The keys are settled where the tools are implemented; this RFC
 settles the tools, not the keys.
 
@@ -75,7 +81,9 @@ meaning of two things of the neutral editor:
 
 - `Enter` is the tool's press: it places a point of the pick, or finishes
 the pick where the tool has no more points to take (the second point of
-`Line` and `Rect`, the one press of `Point` and `Bucket`).
+`Line` and `Rect`, the one press of `Point` and `Bucket`). A tool whose
+pick the user finishes with a key of its own (the stroke) has that key too;
+it ends the pick, leaving the points it took in the mark.
 - A click is a cursor move to the clicked cell, and when the neutral
 editor's `click-mark` state is on it is also the same as `Enter` there:
 the cursor goes to the clicked cell and the tool's press acts on that
@@ -97,6 +105,8 @@ A tool adds the cells it picks to the mark:
 - A bucket marks every cell connected to the cursor's cell by cells of the
   same pixel colour, the cursor's cell included; connected means sharing
   an edge, not only a corner.
+- A stroke marks the points it took and the lines between each point and
+  the next, in the order they were taken.
 
 A tool's press is one mark change: the cells it picks at that press are
 added to the mark and recorded in the undo history as a mark change with
@@ -116,7 +126,7 @@ after the presses already taken: the end cell stays marked.
 
 ### The tools
 
-The tools are `Point`, `Line`, `Rect` and `Bucket`.
+The tools are `Point`, `Line`, `Rect`, `Bucket` and `Stroke`.
 
 - **Point**: one press marks the cell under the cursor, or unmarks it when
   it is already marked, and the pick finishes at once. This is the mark's
@@ -139,6 +149,15 @@ The tools are `Point`, `Line`, `Rect` and `Bucket`.
   whose background is blank marks the whole background around the sprite.
   Which pixel colour a cell holds is read from the sprite, not from the
   mark: the bucket is the one tool that looks at pixels.
+- **Stroke**: a line that can turn. Each press sets a point and marks that
+  cell, and each press after the first also marks the line from the point
+  before it to the new one, both ends included, as `Line` marks a line; the
+  pick stays open until the user finishes it with the finish key (`d`),
+  which ends the pick and records nothing, since the marks are already in
+  the mark. A stroke of one point is a single marked cell. A stroke is the
+  same kind of path as a line: it marks the cells the path passes through
+  and nothing inside it, and the lines are the same cells `Line` would mark
+  between the same two points.
 
 A tool's press that picks no cell beyond what is already marked records
 nothing. A bucket always has its seed, so it always picks at least that
@@ -148,7 +167,8 @@ mark as it was and records nothing, as an edit that changes nothing does.
 
 When a tool finishes its pick, the next press starts a new pick with the
 same active tool (its points are empty again, and `Point` marks the cell
-under the cursor again), or the user switches to another tool first.
+under the cursor again), or the user switches to another tool first. The
+stroke starts a new stroke on its next press after the finish key.
 
 Switching the active tool while a pick is in progress drops the pick's
 points so far and leaves the mark as it was after the presses already
@@ -158,6 +178,11 @@ them. The editor is then in the new tool with an empty pick, and the next
 entering or leaving the mode does not. A switch that dropped a pick says
 so on the message line, as a pick that marks nothing does; a switch with
 no pick in progress says nothing.
+
+A tool's finish key does nothing when there is no pick in progress, as
+`Cancel` does; it records nothing and says nothing there. The finish key
+belongs to the stroke, and the other tools do not use it (a press that
+finishes a `Line` or a `Rect` is still `Enter`).
 
 ### Filling the mark's inside
 
@@ -183,7 +208,13 @@ points of the pick before and after the press when the press changed
 them. `Undo` takes back the cells one press picked and puts the pick back
 to how it stood before that press, so a line is two records — the first
 end cell, and the line — and one `Undo` takes the line back alone and
-leaves the first point in the pick again. The cursor moved between the
+leaves the first point in the pick again. A stroke's presses are records
+the same way, one per press: the first point, then each line from the
+previous point to the new one. Its finish key changes no cell and records
+nothing; an `Undo` after finishing a stroke takes back the stroke's last
+line and puts its last point in the pick again, so the next press
+continues the stroke from it, as a line's undo puts its first end back in
+the pick. The cursor moved between the
 presses is not an edit and is not recorded, as a cursor move is not
 recorded anywhere; the pick is recorded with the press that changes it,
 not with each move of the cursor.
@@ -192,7 +223,8 @@ not with each move of the cursor.
 
 - `edit_state.rs`: `EditState` gains the active tool (a field that is one
   of the tools at all times, and the points the active tool has taken so
-  far for the current pick), and the tools pick their cells there.
+  far for the current pick), the finish key's action (an action that ends
+  the pick in progress), and the tools pick their cells there.
   `Point` is the mark's cell press (`Mark`) as a tool: it toggles the cell
   under the cursor, so the neutral editor's `Enter` is `Point`'s press.
   The bucket's region search reads the sprite's cells, and `Fill`'s
@@ -202,8 +234,8 @@ not with each move of the cursor.
   the pick before and after in another `UndoStep`, so undo and redo put
   the pick back with the mark; the first press of a two-point tool records
   the one cell it marks.
-- `edit_action.rs`: the actions that switch the active tool and that set
-  a point, and `apply_action` applying them; `Fill` is a neutral
+- `edit_action.rs`: the actions that switch the active tool, that set a
+  point and that finish the pick, and `apply_action` applying them; `Fill` is a neutral
   action applied in `edit_state.rs` as `fill`, over the same flood search
   as the bucket; `Cancel` drops the points of the pick in progress. A tool's cursor moves go through the same move
   actions as anywhere else.
@@ -262,7 +294,19 @@ closed and the cells inside it marked. But it was one more way of picking
 a shape's cells, not a different cell of work: a rectangle and `Fill`
 pick a shape without a path, and a lasso that marked only the path's cells
 was an outline a rectangle already drew. So the tool is gone and the tools
-are the point, the line, the rectangle and the bucket.
+are the point, the line, the rectangle, the bucket and the stroke.
+
+**A stroke that takes its points by moving the cursor, as the lasso did.**
+Then a run of cursor moves would add points to the stroke, and every move
+would be an edit; a user who only wants to look somewhere else would draw
+with the cursor. The stroke takes a point on a press, as the line does, so
+the cursor can move freely between two points.
+
+**A stroke finished by a press on its first point, as a closed path.**
+Then a stroke of three points would be closed by a fourth press on the
+first point, and a path that is meant to be open would be closed too, or
+would need a key that does not close it. The stroke is an open path like
+the line, and its finish key ends it without adding a point or a line.
 
 **A bucket that looks at marks instead of pixels.** A bucket is the point
 fill of a sprite editor: it grows over the cells of one colour. A bucket

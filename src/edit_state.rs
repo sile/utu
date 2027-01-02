@@ -229,8 +229,8 @@ pub enum Mode {
 ///
 /// A tool is the means of picking the cells of a mark that the neutral
 /// editor's `Enter` and click use. One tool is active at all times: the
-/// editor starts in [`Tool::Point`], and the keys `0` to `3` switch to
-/// `Point`, `Line`, `Rect` and `Bucket` in that order.
+/// editor starts in [`Tool::Point`], and the keys `0` to `4` switch to
+/// `Point`, `Line`, `Rect`, `Bucket` and `Stroke` in that order.
 /// A tool exists only in the neutral editor; the transform mode has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -242,6 +242,9 @@ pub enum Tool {
     Rect,
     /// The connected region of the cursor cell's colour.
     Bucket,
+    /// A line that can turn: a series of points joined in the order they
+    /// were taken.
+    Stroke,
 }
 
 /// What a tool's press did to the pick and the mark.
@@ -643,8 +646,11 @@ impl EditState {
     /// the first press sets one point of the pick and marks that cell, and
     /// the second finishes the pick, marking the rest of the shape; each
     /// press that adds a cell is a mark change of its own in the undo
-    /// history. With `Bucket` the pick finishes in its one press. A press on
-    /// a sprite with no cell does nothing.
+    /// history. With `Bucket` the pick finishes in its one press. With
+    /// `Stroke` every press sets a point of the pick and marks that cell,
+    /// and each press after the first also marks the line from the point
+    /// before it; the pick stays open until `finish_stroke` ends it. A
+    /// press on a sprite with no cell does nothing.
     pub fn press(&mut self) -> PickOutcome {
         if !self.cursor_is_in_sprite() {
             return PickOutcome::Missed;
@@ -673,7 +679,30 @@ impl EditState {
                 let pick_before = self.pick.clone();
                 self.add_to_mark(cells, pick_before)
             }
+            Tool::Stroke => {
+                let pick_before = self.pick.clone();
+                let previous = self.pick.last().copied();
+                let cells = match previous {
+                    Some(from) => line_cells(from, self.cursor),
+                    None => vec![self.cursor],
+                };
+                self.pick.push(self.cursor);
+                self.add_to_mark(cells, pick_before)
+            }
         }
+    }
+
+    /// Finishes a stroke's pick in progress: the points and lines it took
+    /// are already in the mark, so it changes no cell and records nothing.
+    /// Returns whether a pick was in progress and ended. A pick that is not
+    /// a stroke's is left alone, and a stroke pick that is empty is not
+    /// ended either.
+    pub fn finish_stroke(&mut self) -> bool {
+        if self.tool != Tool::Stroke || self.pick.is_empty() {
+            return false;
+        }
+        self.pick.clear();
+        true
     }
 
     /// Adds to the mark every unmarked cell connected to the cursor's cell

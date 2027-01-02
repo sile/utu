@@ -40,6 +40,9 @@ pub enum NeutralAction {
     /// The active tool's press at the cell under the cursor: `Enter`, and
     /// the second half of a click while `click-mark` is on.
     Press,
+    /// Finish the active tool's pick in progress: the stroke ends its
+    /// stroke, leaving the points and lines in the mark.
+    FinishPick,
     /// Turn a click pressing the active tool as `Enter` does on and off.
     ToggleClickMark,
     /// Blank every marked cell and leave the ink cells as the mark.
@@ -115,8 +118,9 @@ pub enum EditAction {
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
-/// blank cell; `Enter` is the active tool's press, `0` to `3` switch the
-/// tool (`Point`, `Line`, `Rect`, `Bucket`); `F` fills the
+/// blank cell; `Enter` is the active tool's press, `0` to `4` switch the
+/// tool (`Point`, `Line`, `Rect`, `Bucket`, `Stroke`); `d` finishes the
+/// stroke's pick; `F` fills the
 /// unmarked area the cursor points at with mark; `x` cuts,
 /// `c` copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `k` toggles
 /// whether a click presses the tool; `Ctrl-g` cancels; `Tab` enters the
@@ -170,6 +174,8 @@ fn neutral_action_for_input(input: &tuinix::Input) -> Option<NeutralAction> {
         tuinix::KeyCode::Char('1') => Some(NeutralAction::SwitchTool(Tool::Line)),
         tuinix::KeyCode::Char('2') => Some(NeutralAction::SwitchTool(Tool::Rect)),
         tuinix::KeyCode::Char('3') => Some(NeutralAction::SwitchTool(Tool::Bucket)),
+        tuinix::KeyCode::Char('4') => Some(NeutralAction::SwitchTool(Tool::Stroke)),
+        tuinix::KeyCode::Char('d') => Some(NeutralAction::FinishPick),
         tuinix::KeyCode::Char('F') => Some(NeutralAction::Fill),
         tuinix::KeyCode::Char('x') => Some(NeutralAction::Cut),
         tuinix::KeyCode::Char('c') => Some(NeutralAction::Copy),
@@ -278,6 +284,9 @@ fn apply_neutral_action(state: &mut EditState, action: NeutralAction) -> Option<
             }
         }
         NeutralAction::Press => return report_pick(state.press()),
+        NeutralAction::FinishPick => {
+            state.finish_stroke();
+        }
         NeutralAction::Cut => state.cut(),
         NeutralAction::Copy => state.copy(),
         NeutralAction::Paste => state.paste(),

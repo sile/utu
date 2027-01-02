@@ -1743,3 +1743,137 @@ fn a_point_press_marks_and_unmarks_the_cursor_cell() {
         assert!(state.marked().is_empty());
     });
 }
+
+#[test]
+fn a_stroke_marks_each_line_in_turn() {
+    in_scratch(|| {
+        let path = write("stroke.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Stroke);
+        state.move_to(position(1, 1));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(state.pick(), [position(1, 1)]);
+        state.move_to(position(3, 1));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(state.pick(), [position(1, 1), position(3, 1)]);
+        state.move_to(position(3, 3));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(
+            state.pick(),
+            [position(1, 1), position(3, 1), position(3, 3)],
+            "the stroke stays open until it is finished"
+        );
+        assert_eq!(
+            state.marked(),
+            [
+                position(1, 1),
+                position(2, 1),
+                position(3, 1),
+                position(3, 2),
+                position(3, 3)
+            ]
+        );
+        assert!(!state.is_dirty(), "a stroke changes no cell");
+    });
+}
+
+#[test]
+fn a_stroke_of_one_point_is_one_marked_cell() {
+    in_scratch(|| {
+        let path = write("stroke_one.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Stroke);
+        state.move_to(position(2, 2));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert!(state.finish_stroke());
+        assert_eq!(state.marked(), [position(2, 2)]);
+        assert!(state.pick().is_empty());
+    });
+}
+
+#[test]
+fn finishing_a_stroke_records_nothing_and_the_next_press_starts_a_new_stroke() {
+    in_scratch(|| {
+        let path = write("stroke_finish.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Stroke);
+        state.move_to(position(1, 1));
+        state.press();
+        state.move_to(position(3, 1));
+        state.press();
+        let records = state.undo_len();
+
+        assert!(state.finish_stroke());
+        assert!(state.pick().is_empty());
+        assert_eq!(state.undo_len(), records, "finishing records nothing");
+        assert!(!state.finish_stroke(), "nothing to finish now");
+
+        state.move_to(position(0, 4));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(state.pick(), [position(0, 4)], "a new stroke starts");
+        assert_eq!(state.undo_len(), records + 1);
+    });
+}
+
+#[test]
+fn undo_after_finishing_a_stroke_takes_back_its_last_line() {
+    in_scratch(|| {
+        let path = write("stroke_undo.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Stroke);
+        state.move_to(position(1, 1));
+        state.press();
+        state.move_to(position(3, 1));
+        state.press();
+        state.move_to(position(3, 3));
+        state.press();
+        state.finish_stroke();
+
+        state.undo();
+        assert_eq!(
+            state.marked(),
+            [position(1, 1), position(2, 1), position(3, 1)],
+            "the last line is taken back"
+        );
+        assert_eq!(
+            state.pick(),
+            [position(1, 1), position(3, 1)],
+            "its point is back in the pick"
+        );
+
+        state.move_to(position(1, 3));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(
+            state.marked(),
+            [
+                position(1, 1),
+                position(2, 1),
+                position(3, 1),
+                position(2, 2),
+                position(1, 3)
+            ],
+            "the next press continues the stroke from the last point in the pick"
+        );
+    });
+}
+
+#[test]
+fn the_stroke_finish_key_does_nothing_with_another_tool_or_no_pick() {
+    in_scratch(|| {
+        let path = write("stroke_finish_none.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Stroke);
+        assert!(!state.finish_stroke(), "no pick is open");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(1, 1));
+        state.press();
+        assert!(!state.finish_stroke(), "the line's pick is not a stroke's");
+        assert_eq!(state.pick(), [position(1, 1)]);
+    });
+}

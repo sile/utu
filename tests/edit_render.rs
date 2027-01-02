@@ -400,6 +400,8 @@ const LEGEND_ROWS: &[&str] = &[
     "│1 line",
     "│2 rect",
     "│3 bucket",
+    "│4 stroke",
+    "│d mark-done",
     "│F fill",
     "│⇥ transform",
     "│x cut",
@@ -420,7 +422,7 @@ const LEGEND_WIDTH: usize = 15;
 
 /// How many rows the neutral editor's legend takes, the bottom border
 /// included.
-const LEGEND_ROWS_COUNT: usize = 23;
+const LEGEND_ROWS_COUNT: usize = 25;
 
 #[test]
 fn the_legend_is_drawn_in_the_top_right_corner() {
@@ -552,7 +554,10 @@ fn the_legend_is_hidden_when_it_is_toggled_off_and_shown_again() {
     in_scratch(|| {
         let path = write("legend_toggle.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-        let size = tuinix::Size { rows: 24, cols: 40 };
+        let size = tuinix::Size {
+            rows: LEGEND_ROWS_COUNT + 1,
+            cols: 40,
+        };
         let has_legend = |state: &utu::EditState| {
             utu::EditScreen::new(state, size)
                 .frame()

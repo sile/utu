@@ -650,6 +650,12 @@ fn the_digit_keys_switch_the_tool() {
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('4'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::Stroke
+        )))
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('5'))),
         None,
         "the key past the last tool does nothing"
     );
