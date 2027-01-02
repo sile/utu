@@ -115,8 +115,8 @@ pub enum EditAction {
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
-/// blank cell; `Enter` is the active tool's press, `0` to `4` switch the
-/// tool (`Point`, `Line`, `Rect`, `Lasso`, `Bucket`); `F` fills the
+/// blank cell; `Enter` is the active tool's press, `0` to `3` switch the
+/// tool (`Point`, `Line`, `Rect`, `Bucket`); `F` fills the
 /// unmarked area the cursor points at with mark; `x` cuts,
 /// `c` copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `k` toggles
 /// whether a click presses the tool; `Ctrl-g` cancels; `Tab` enters the
@@ -169,8 +169,7 @@ fn neutral_action_for_input(input: &tuinix::Input) -> Option<NeutralAction> {
         tuinix::KeyCode::Char('0') => Some(NeutralAction::SwitchTool(Tool::Point)),
         tuinix::KeyCode::Char('1') => Some(NeutralAction::SwitchTool(Tool::Line)),
         tuinix::KeyCode::Char('2') => Some(NeutralAction::SwitchTool(Tool::Rect)),
-        tuinix::KeyCode::Char('3') => Some(NeutralAction::SwitchTool(Tool::Lasso)),
-        tuinix::KeyCode::Char('4') => Some(NeutralAction::SwitchTool(Tool::Bucket)),
+        tuinix::KeyCode::Char('3') => Some(NeutralAction::SwitchTool(Tool::Bucket)),
         tuinix::KeyCode::Char('F') => Some(NeutralAction::Fill),
         tuinix::KeyCode::Char('x') => Some(NeutralAction::Cut),
         tuinix::KeyCode::Char('c') => Some(NeutralAction::Copy),

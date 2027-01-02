@@ -399,8 +399,7 @@ const LEGEND_ROWS: &[&str] = &[
     "│0 point",
     "│1 line",
     "│2 rect",
-    "│3 lasso",
-    "│4 bucket",
+    "│3 bucket",
     "│F fill",
     "│⇥ transform",
     "│x cut",
@@ -421,7 +420,7 @@ const LEGEND_WIDTH: usize = 15;
 
 /// How many rows the neutral editor's legend takes, the bottom border
 /// included.
-const LEGEND_ROWS_COUNT: usize = 24;
+const LEGEND_ROWS_COUNT: usize = 23;
 
 #[test]
 fn the_legend_is_drawn_in_the_top_right_corner() {

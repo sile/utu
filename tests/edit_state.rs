@@ -1308,12 +1308,7 @@ fn the_default_tool_is_point_and_switching_changes_the_tool() {
         assert!(!state.switch_tool(utu::Tool::Line));
         assert_eq!(state.tool(), utu::Tool::Line);
 
-        for tool in [
-            utu::Tool::Point,
-            utu::Tool::Rect,
-            utu::Tool::Lasso,
-            utu::Tool::Bucket,
-        ] {
+        for tool in [utu::Tool::Point, utu::Tool::Rect, utu::Tool::Bucket] {
             state.switch_tool(tool);
             assert_eq!(state.tool(), tool);
         }
@@ -1586,106 +1581,6 @@ fn a_pick_of_cells_already_marked_records_nothing() {
         state.move_to(position(2, 0));
         assert_eq!(state.press(), utu::PickOutcome::Nothing);
         assert_eq!(state.undo_len(), before);
-    });
-}
-
-#[test]
-fn a_lasso_around_a_block_marks_its_outline_and_inside() {
-    in_scratch(|| {
-        let path = write("lasso_block.json", SIX_BY_SIX);
-        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-
-        state.switch_tool(utu::Tool::Lasso);
-        // Walk the outline of the 2..=4 by 2..=4 block.
-        state.move_to(position(2, 2));
-        state.press();
-        state.move_right();
-        state.move_right();
-        state.move_down();
-        state.move_down();
-        state.move_left();
-        state.move_left();
-        state.move_up();
-        state.move_up();
-        assert_eq!(state.press(), utu::PickOutcome::Picked);
-        for y in 2..=4 {
-            for x in 2..=4 {
-                assert!(
-                    state.marked().contains(&position(x, y)),
-                    "{x},{y} is inside or on the lasso"
-                );
-            }
-        }
-        assert!(!state.marked().contains(&position(1, 1)));
-        assert!(state.pick().is_empty());
-    });
-}
-
-#[test]
-fn a_lasso_along_a_line_matches_a_line_between_the_same_ends() {
-    in_scratch(|| {
-        let path = write("lasso_line.json", SIX_BY_SIX);
-        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-
-        state.switch_tool(utu::Tool::Line);
-        state.move_to(position(0, 0));
-        state.press();
-        state.move_to(position(3, 0));
-        state.press();
-        let line = state.marked();
-
-        state.cancel();
-        state.switch_tool(utu::Tool::Lasso);
-        state.move_to(position(0, 0));
-        state.press();
-        state.move_to(position(3, 0));
-        state.move_left();
-        state.move_left();
-        state.move_left();
-        state.press();
-        assert_eq!(state.marked(), line);
-    });
-}
-
-#[test]
-fn a_lasso_of_one_point_marks_nothing() {
-    in_scratch(|| {
-        let path = write("lasso_one.json", SIX_BY_SIX);
-        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-
-        state.switch_tool(utu::Tool::Lasso);
-        state.move_to(position(3, 3));
-        assert_eq!(state.press(), utu::PickOutcome::Picked);
-        assert_eq!(
-            state.marked(),
-            [position(3, 3)],
-            "the first press marks its cell"
-        );
-        let records = state.undo_len();
-        assert_eq!(state.press(), utu::PickOutcome::Nothing);
-        assert_eq!(state.marked(), [position(3, 3)]);
-        assert_eq!(
-            state.undo_len(),
-            records,
-            "a one-point lasso marks nothing more"
-        );
-    });
-}
-
-#[test]
-fn cancelling_a_lasso_mid_path_leaves_the_mark_as_it_was() {
-    in_scratch(|| {
-        let path = write("lasso_cancel.json", SIX_BY_SIX);
-        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
-
-        state.switch_tool(utu::Tool::Lasso);
-        state.move_to(position(1, 1));
-        state.press();
-        state.move_right();
-        state.move_down();
-        assert!(state.cancel());
-        assert!(state.pick().is_empty());
-        assert!(state.marked().is_empty());
     });
 }
 

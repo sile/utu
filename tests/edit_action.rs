@@ -645,14 +645,13 @@ fn the_digit_keys_switch_the_tool() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('3'))),
         Some(EditAction::Neutral(NeutralAction::SwitchTool(
-            utu::Tool::Lasso
+            utu::Tool::Bucket
         )))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('4'))),
-        Some(EditAction::Neutral(NeutralAction::SwitchTool(
-            utu::Tool::Bucket
-        )))
+        None,
+        "the key past the last tool does nothing"
     );
 }
 
@@ -666,7 +665,7 @@ fn the_shift_f_key_fills() {
 
 #[test]
 fn the_transform_mode_does_not_bind_the_tool_keys() {
-    for c in ['0', '1', '2', '3', '4'] {
+    for c in ['0', '1', '2', '3'] {
         assert_eq!(
             utu::transform_action_for_input(&key(KeyCode::Char(c))),
             None,
