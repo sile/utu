@@ -101,12 +101,18 @@ A tool adds the cells it picks to the mark:
   same pixel colour, the cursor's cell included; connected means sharing
   an edge, not only a corner.
 
-While the user is setting a tool's points the picked cells are not yet
-in the mark, and `Cancel` drops the points taken so far and leaves the
-mark as it was before the pick started. When the pick finishes, its cells
-are added to the mark in one change, recorded in the undo history as one
-mark change with the mark before and after, as
-[20261230-rfc-mark](20261230-rfc-mark.md) settles.
+A tool's press is one mark change: the cells it picks at that press are
+added to the mark and recorded in the undo history as a mark change with
+the mark before and after, as [20261230-rfc-mark](20261230-rfc-mark.md)
+settles. The first press of `Line`, `Rect` and `FillRect` picks the one
+cell it is set on and adds it to the mark as `Point` marks its cell; the
+second press picks the rest of the shape and adds it too, as a second
+record. So a line is two records: the first end on its own, and
+the line it drew; one `Undo` takes the line back and leaves the end cell
+marked, and another takes that back. The cursor moved between the presses
+is not an edit and is not recorded. `Cancel` drops the points taken so
+far, leaving the mark as it was after the presses already taken: the
+end cell stays marked.
 
 ### The tools
 
@@ -115,14 +121,16 @@ The tools are `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket`.
 - **Point**: one press marks the cell under the cursor, or unmarks it when
   it is already marked, and the pick finishes at once. This is the mark's
   cell press of [20261230-rfc-mark](20261230-rfc-mark.md) as a tool.
-- **Line**: the first press sets one end and the pick stays open; the
-  second press sets the other end and the pick finishes. The cursor moves
-  between the two presses without changing the mark. A line marks the
+- **Line**: the first press sets one end, marks that cell in the mark and
+  the pick stays open; the second press sets the other end, marks the
+  cells of the line between the two ends and the pick finishes. The cursor
+  moves between the two presses without changing the mark. A line marks the
   cells on the line between the two points, and nothing else; a line is
   an unfilled path: it threads the cells, without enclosing any. Since the
   path has two ends, the second press is the one that finishes the pick.
-- **Rect**: the first press sets one corner, the second press sets the
-  opposite corner, and the pick finishes. Only the outline of the
+- **Rect**: the first press sets one corner and marks that cell, the
+  second press sets the opposite corner, marks the rectangle and the pick
+  finishes. Only the outline of the
   rectangle is marked: the cells on its four sides between the corners,
   the corners included.
 - **FillRect**: the same two corners and the same pick as `Rect`, but
@@ -140,11 +148,12 @@ The tools are `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket`.
   Which pixel colour a cell holds is read from the sprite, not from the
   mark: the bucket is the one tool that looks at pixels.
 
-A tool with no points set, or a lasso of one point (the path closes to
-itself), marks nothing and records nothing, and says so on the message
-line. A bucket always has its seed, so it always picks at least that one
-cell. A lasso walked over the same cell twice marks it once: the mark is
-a set of cells. A line between a cell and the same cell is one cell
+A tool's press that picks no cell beyond what is already marked records
+nothing. A lasso of one point (the path closes to itself) picks nothing
+beyond its first press, marks nothing, records nothing, and says so on
+the message line. A bucket always has its seed, so it always picks at
+least that one cell. A lasso walked over the same cell twice marks it
+once: the mark is a set of cells. A line between a cell and the same cell is one cell
 and marks it. A tool that picks cells already in the mark leaves the
 mark as it was and records nothing, as an edit that changes nothing does.
 
@@ -161,20 +170,22 @@ back on itself marks the line, the same as a `Line` between the same two
 ends; a lasso walked around a shape picks the shape.
 
 Switching the active tool while a pick is in progress drops the pick's
-points so far and leaves the mark as it was before the pick started, as
-`Cancel` does: a pick's points belong to the tool that took them. The
-editor is then in the new tool with an empty pick, and the next `Enter` or
-click starts a new pick there. Switching the tool records nothing, as
+points so far and leaves the mark as it was after the presses already
+taken, as `Cancel` does: a pick's points belong to the tool that took
+them. The editor is then in the new tool with an empty pick, and the next
+`Enter` or click starts a new pick there. Switching the tool records nothing, as
 entering or leaving the mode does not. A switch that dropped a pick says
 so on the message line, as a pick that marks nothing does; a switch with
 no pick in progress says nothing.
 
 ### Undo and the history
 
-A tool's pick is one mark change in the undo history: the mark before the
-pick and the mark after it, as one record. One `Undo` takes the
-picked cells back. The cursor moved during the pick is not an edit and is
-not recorded, as a cursor move is not recorded anywhere.
+Each press of a tool is one mark change in the undo history: the mark
+before the press and the mark after it, as one record. `Undo` takes back
+the cells one press picked, so a line is two records — the first end
+cell, and the line — and one `Undo` takes the line back alone. The cursor
+moved between the presses is not an edit and is not recorded, as a cursor
+move is not recorded anywhere.
 
 ### Structure
 
@@ -183,8 +194,10 @@ not recorded, as a cursor move is not recorded anywhere.
   far for the current pick), and the tools pick their cells there.
   `Point` is the mark's cell press (`Mark`) as a tool: it toggles the cell
   under the cursor, so the neutral editor's `Enter` is `Point`'s press.
-  The bucket's region search reads the sprite's cells. The pick is recorded the same way the other mark
-  changes are: the mark before and after, in one `UndoStep`.
+  The bucket's region search reads the sprite's cells. Each press is
+  recorded the same way the other mark changes are: the mark before and
+  after, in one `UndoStep`; the first press of a two-point tool records
+  the one cell it marks.
 - `edit_action.rs`: the actions that switch the active tool and that set
   a point, and `apply_action` applying them; `Cancel` drops the points of
   the pick in progress. A tool's cursor moves go through the same move
@@ -207,6 +220,12 @@ collected.
 show its own legend with its own keys. But the keys a tool changes are
 only the press and the click, and a legend per tool would hide the rest of
 the editor's keys for one change of interpretation.
+
+**A pick recorded as one mark change when it finishes.** Then the cells of
+a pick would never be in the mark before the pick finishes, and a line
+would be one record: an `Undo` would take the whole line back, with no
+way to go back to the first end alone. Each press is recorded on its own
+so `Undo` takes back one press's cells at a time.
 
 **A neutral state without any tool, and tools entered and left by a key.**
 Then the editor would be in no tool until the user entered one, and a tool

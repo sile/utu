@@ -611,9 +611,9 @@ impl EditState {
     /// whether a pick in progress was dropped.
     ///
     /// A pick's points belong to the tool that took them, so switching while
-    /// one is in progress drops them and leaves the mark as it was; the
-    /// switch records nothing. Switching to the tool that is already active
-    /// keeps the pick in progress.
+    /// one is in progress drops them and leaves the mark as the presses
+    /// already taken left it; the switch records nothing. Switching to the
+    /// tool that is already active keeps the pick in progress.
     pub fn switch_tool(&mut self, tool: Tool) -> bool {
         if tool == self.tool {
             return false;
@@ -628,10 +628,12 @@ impl EditState {
     /// The press is the neutral editor's `Enter` and the second half of a
     /// click. With the `Point` tool it toggles the cursor's cell in the mark,
     /// as `mark` does, and the pick finishes at once. With `Line`, `Rect` and
-    /// `FillRect` the first press sets one point of the pick and the second
-    /// finishes it, adding the cells the tool picks to the mark in one
-    /// change. With `Lasso` and `Bucket` the pick finishes when the later
-    /// steps fill them in. A press on a sprite with no cell does nothing.
+    /// `FillRect` the first press sets one point of the pick and marks that
+    /// cell, and the second finishes the pick, marking the rest of the
+    /// shape; each press that adds a cell is a mark change of its own in the
+    /// undo history. With `Lasso` and `Bucket` the pick finishes when the
+    /// later steps fill them in. A press on a sprite with no cell does
+    /// nothing.
     pub fn press(&mut self) -> PickOutcome {
         if !self.cursor_is_in_sprite() {
             return PickOutcome::Missed;
@@ -644,7 +646,7 @@ impl EditState {
             Tool::Line | Tool::Rect | Tool::FillRect => {
                 if self.pick.is_empty() {
                     self.pick.push(self.cursor);
-                    return PickOutcome::Nothing;
+                    return self.add_to_mark(vec![self.cursor]);
                 }
                 let first = self.pick.remove(0);
                 let cells = match self.tool {
@@ -658,7 +660,7 @@ impl EditState {
             Tool::Lasso => {
                 if self.pick.is_empty() {
                     self.pick.push(self.cursor);
-                    return PickOutcome::Nothing;
+                    return self.add_to_mark(vec![self.cursor]);
                 }
                 let path = std::mem::take(&mut self.pick);
                 let cells = lasso_cells(&path);

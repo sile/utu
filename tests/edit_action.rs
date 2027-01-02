@@ -626,9 +626,9 @@ fn applying_switch_tool_switches_the_tool_and_reports_a_dropped_pick() {
 }
 
 #[test]
-fn a_press_with_a_tool_that_has_no_points_yet_says_nothing_was_picked() {
+fn the_first_press_of_a_two_point_tool_marks_its_cell_and_says_nothing() {
     in_scratch(|| {
-        let path = write("press_nothing.json", TWO_BY_TWO);
+        let path = write("press_first.json", TWO_BY_TWO);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         utu::apply_action(
@@ -636,8 +636,9 @@ fn a_press_with_a_tool_that_has_no_points_yet_says_nothing_was_picked() {
             EditAction::Neutral(NeutralAction::SwitchTool(utu::Tool::Line)),
         );
         let report = utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Press));
-        assert_eq!(report, Some(utu::EditReport::NothingPicked));
+        assert_eq!(report, None, "marking the first cell says nothing");
         assert_eq!(state.pick(), &[utul::Position::ORIGIN]);
+        assert_eq!(state.marked(), [utul::Position::ORIGIN]);
     });
 }
 

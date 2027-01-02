@@ -1304,9 +1304,9 @@ fn switching_the_tool_mid_pick_drops_the_pick_and_records_nothing() {
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
 
         assert!(!state.switch_tool(utu::Tool::Line));
-        assert_eq!(state.press(), utu::PickOutcome::Nothing);
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
         assert_eq!(state.pick(), &[position(0, 0)]);
-        assert!(state.marked().is_empty());
+        assert_eq!(state.marked(), [position(0, 0)]);
         let records = state.undo_len();
 
         // Switching to the tool that is already active keeps the pick.
@@ -1316,7 +1316,11 @@ fn switching_the_tool_mid_pick_drops_the_pick_and_records_nothing() {
         assert!(state.switch_tool(utu::Tool::Rect));
         assert!(state.pick().is_empty());
         assert_eq!(state.undo_len(), records);
-        assert!(state.marked().is_empty());
+        assert_eq!(
+            state.marked(),
+            [position(0, 0)],
+            "the first press stays marked"
+        );
         assert!(!state.is_dirty());
     });
 }
@@ -1352,10 +1356,11 @@ fn a_line_marks_the_cells_between_its_two_points() {
 
         state.switch_tool(utu::Tool::Line);
         state.move_to(position(1, 1));
-        assert_eq!(state.press(), utu::PickOutcome::Nothing);
-        assert!(
-            state.marked().is_empty(),
-            "the first press sets a point only"
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(
+            state.marked(),
+            [position(1, 1)],
+            "the first press marks the end cell"
         );
         state.move_to(position(4, 1));
         assert_eq!(state.press(), utu::PickOutcome::Picked);
@@ -1369,6 +1374,36 @@ fn a_line_marks_the_cells_between_its_two_points() {
             ]
         );
         assert!(state.pick().is_empty());
+    });
+}
+
+#[test]
+fn undo_takes_a_line_back_one_press_at_a_time() {
+    in_scratch(|| {
+        let path = write("line_undo.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(1, 1));
+        state.press();
+        state.move_to(position(4, 1));
+        state.press();
+        assert_eq!(state.marked().len(), 4);
+
+        state.undo();
+        assert_eq!(
+            state.marked(),
+            [position(1, 1)],
+            "one undo takes the line back and leaves the end cell"
+        );
+
+        state.undo();
+        assert!(state.marked().is_empty(), "another takes the end cell too");
+
+        state.redo();
+        assert_eq!(state.marked(), [position(1, 1)]);
+        state.redo();
+        assert_eq!(state.marked().len(), 4);
     });
 }
 
@@ -1473,7 +1508,11 @@ fn tools_add_to_the_mark_rather_than_replacing_it() {
         state.press();
         state.move_to(position(4, 4));
         state.press();
-        assert_eq!(state.undo_len(), before + 1, "one record for the rectangle");
+        assert_eq!(
+            state.undo_len(),
+            before + 2,
+            "one record for the first corner and one for the rectangle"
+        );
         assert!(state.marked().contains(&position(0, 0)));
         assert!(state.marked().contains(&position(3, 3)));
     });
@@ -1567,11 +1606,20 @@ fn a_lasso_of_one_point_marks_nothing() {
 
         state.switch_tool(utu::Tool::Lasso);
         state.move_to(position(3, 3));
-        state.press();
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(
+            state.marked(),
+            [position(3, 3)],
+            "the first press marks its cell"
+        );
         let records = state.undo_len();
         assert_eq!(state.press(), utu::PickOutcome::Nothing);
-        assert!(state.marked().is_empty());
-        assert_eq!(state.undo_len(), records);
+        assert_eq!(state.marked(), [position(3, 3)]);
+        assert_eq!(
+            state.undo_len(),
+            records,
+            "a one-point lasso marks nothing more"
+        );
     });
 }
 
