@@ -1287,7 +1287,6 @@ fn the_default_tool_is_point_and_switching_changes_the_tool() {
         for tool in [
             utu::Tool::Point,
             utu::Tool::Rect,
-            utu::Tool::FillRect,
             utu::Tool::Lasso,
             utu::Tool::Bucket,
         ] {
@@ -1497,7 +1496,7 @@ fn a_line_between_the_same_cell_marks_that_cell() {
 }
 
 #[test]
-fn a_rect_marks_its_outline_and_a_fill_rect_its_interior() {
+fn a_rect_marks_its_outline() {
     in_scratch(|| {
         let path = write("rect.json", SIX_BY_SIX);
         let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
@@ -1513,15 +1512,6 @@ fn a_rect_marks_its_outline_and_a_fill_rect_its_interior() {
             !outline.contains(&position(2, 2)),
             "the middle is not outlined"
         );
-
-        state.cancel();
-        state.switch_tool(utu::Tool::FillRect);
-        state.move_to(position(1, 1));
-        state.press();
-        state.move_to(position(3, 3));
-        state.press();
-        assert_eq!(state.marked().len(), 9);
-        assert!(state.marked().contains(&position(2, 2)));
     });
 }
 
@@ -1750,6 +1740,74 @@ fn a_bucket_does_not_cross_a_diagonal_join() {
         assert!(state.marked().contains(&position(0, 0)));
         assert!(!state.marked().contains(&position(1, 1)));
     });
+}
+
+#[test]
+fn a_fill_marks_the_unmarked_region_around_the_cursor() {
+    in_scratch(|| {
+        let path = write("fill_region.json", SEVEN_BY_SEVEN_BOX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // The mark is a ring; `Fill` inside it marks the blank 3 by 3 middle.
+        state.move_to(position(2, 2));
+        let ring = rect_ring(position(1, 1), position(5, 5));
+        for position in &ring {
+            state.move_to(*position);
+            state.mark();
+        }
+        state.move_to(position(3, 3));
+        state.fill();
+        assert_eq!(state.marked().len(), ring.len() + 9);
+        assert!(state.marked().contains(&position(3, 3)));
+    });
+}
+
+#[test]
+fn a_fill_on_a_marked_cell_records_nothing() {
+    in_scratch(|| {
+        let path = write("fill_marked.json", SEVEN_BY_SEVEN_BOX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        let records = state.undo_len();
+        state.fill();
+        assert_eq!(state.undo_len(), records);
+        assert_eq!(state.marked(), [position(0, 0)]);
+    });
+}
+
+#[test]
+fn a_fill_leaves_the_dirty_flag_alone_and_undo_takes_it_back() {
+    in_scratch(|| {
+        let path = write("fill_undo.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.move_to(position(3, 3));
+        state.fill();
+        assert!(!state.is_dirty(), "a fill changes no cell");
+        let filled = state.marked();
+        assert_eq!(filled.len(), 36, "the mark bounded the space");
+
+        state.undo();
+        assert_eq!(state.marked(), [position(0, 0)]);
+        state.redo();
+        assert_eq!(state.marked(), filled);
+    });
+}
+
+/// The cells of the outline of the rectangle between `a` and `b` (opposite
+/// corners), both corners included.
+fn rect_ring(a: utul::Position, b: utul::Position) -> Vec<utul::Position> {
+    let mut cells = Vec::new();
+    for y in a.y.min(b.y)..=a.y.max(b.y) {
+        for x in a.x.min(b.x)..=a.x.max(b.x) {
+            if x == a.x.min(b.x) || x == a.x.max(b.x) || y == a.y.min(b.y) || y == a.y.max(b.y) {
+                cells.push(position(x, y));
+            }
+        }
+    }
+    cells
 }
 
 #[test]

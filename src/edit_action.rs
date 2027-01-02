@@ -32,6 +32,9 @@ pub enum NeutralAction {
     Blank,
     /// Toggle the cell under the cursor in the mark.
     Mark,
+    /// Add to the mark the unmarked cells connected to the cursor's cell,
+    /// bounded by the mark and the sprite's edge.
+    Fill,
     /// Switch the neutral editor's active tool.
     SwitchTool(Tool),
     /// The active tool's press at the cell under the cursor: `Enter` and
@@ -110,8 +113,9 @@ pub enum EditAction {
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
-/// blank cell; `Enter` is the active tool's press, `0` to `5` switch the
-/// tool (`Point`, `Line`, `Rect`, `FillRect`, `Lasso`, `Bucket`); `x` cuts,
+/// blank cell; `Enter` is the active tool's press, `0` to `4` switch the
+/// tool (`Point`, `Line`, `Rect`, `Lasso`, `Bucket`); `F` fills the
+/// unmarked area the cursor points at with mark; `x` cuts,
 /// `c` copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g`
 /// cancels; `Tab` enters the transform mode; `s` saves; `Esc` toggles the
 /// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing
@@ -162,9 +166,9 @@ fn neutral_action_for_input(input: &tuinix::Input) -> Option<NeutralAction> {
         tuinix::KeyCode::Char('0') => Some(NeutralAction::SwitchTool(Tool::Point)),
         tuinix::KeyCode::Char('1') => Some(NeutralAction::SwitchTool(Tool::Line)),
         tuinix::KeyCode::Char('2') => Some(NeutralAction::SwitchTool(Tool::Rect)),
-        tuinix::KeyCode::Char('3') => Some(NeutralAction::SwitchTool(Tool::FillRect)),
-        tuinix::KeyCode::Char('4') => Some(NeutralAction::SwitchTool(Tool::Lasso)),
-        tuinix::KeyCode::Char('5') => Some(NeutralAction::SwitchTool(Tool::Bucket)),
+        tuinix::KeyCode::Char('3') => Some(NeutralAction::SwitchTool(Tool::Lasso)),
+        tuinix::KeyCode::Char('4') => Some(NeutralAction::SwitchTool(Tool::Bucket)),
+        tuinix::KeyCode::Char('F') => Some(NeutralAction::Fill),
         tuinix::KeyCode::Char('x') => Some(NeutralAction::Cut),
         tuinix::KeyCode::Char('c') => Some(NeutralAction::Copy),
         tuinix::KeyCode::Char('y') => Some(NeutralAction::Paste),
@@ -247,6 +251,7 @@ fn apply_neutral_action(state: &mut EditState, action: NeutralAction) -> Option<
         NeutralAction::Ink => state.ink(),
         NeutralAction::Blank => state.blank(),
         NeutralAction::Mark => return report_pick(state.press()),
+        NeutralAction::Fill => state.fill(),
         NeutralAction::SwitchTool(tool) => {
             if state.switch_tool(tool) {
                 return Some(EditReport::PickDropped);

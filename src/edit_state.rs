@@ -229,8 +229,8 @@ pub enum Mode {
 ///
 /// A tool is the means of picking the cells of a mark that the neutral
 /// editor's `Enter` and click use. One tool is active at all times: the
-/// editor starts in [`Tool::Point`], and the keys `0` to `5` switch to
-/// `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket` in that order.
+/// editor starts in [`Tool::Point`], and the keys `0` to `4` switch to
+/// `Point`, `Line`, `Rect`, `Lasso` and `Bucket` in that order.
 /// A tool exists only in the neutral editor; the transform mode has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -240,8 +240,6 @@ pub enum Tool {
     Line,
     /// The outline of a rectangle between two corners.
     Rect,
-    /// Every cell of a rectangle between two corners.
-    FillRect,
     /// The cells inside a path walked along by the cursor.
     Lasso,
     /// The connected region of the cursor cell's colour.
@@ -638,13 +636,12 @@ impl EditState {
     ///
     /// The press is the neutral editor's `Enter` and the second half of a
     /// click. With the `Point` tool it toggles the cursor's cell in the mark,
-    /// as `mark` does, and the pick finishes at once. With `Line`, `Rect` and
-    /// `FillRect` the first press sets one point of the pick and marks that
-    /// cell, and the second finishes the pick, marking the rest of the
-    /// shape; each press that adds a cell is a mark change of its own in the
-    /// undo history. With `Lasso` and `Bucket` the pick finishes when the
-    /// later steps fill them in. A press on a sprite with no cell does
-    /// nothing.
+    /// as `mark` does, and the pick finishes at once. With `Line` and `Rect`
+    /// the first press sets one point of the pick and marks that cell, and
+    /// the second finishes the pick, marking the rest of the shape; each
+    /// press that adds a cell is a mark change of its own in the undo
+    /// history. With `Lasso` and `Bucket` the pick finishes when the later
+    /// steps fill them in. A press on a sprite with no cell does nothing.
     pub fn press(&mut self) -> PickOutcome {
         if !self.cursor_is_in_sprite() {
             return PickOutcome::Missed;
@@ -654,7 +651,7 @@ impl EditState {
                 self.mark();
                 PickOutcome::Picked
             }
-            Tool::Line | Tool::Rect | Tool::FillRect => {
+            Tool::Line | Tool::Rect => {
                 let pick_before = self.pick.clone();
                 if self.pick.is_empty() {
                     self.pick.push(self.cursor);
@@ -663,8 +660,7 @@ impl EditState {
                 let first = self.pick.remove(0);
                 let cells = match self.tool {
                     Tool::Line => line_cells(first, self.cursor),
-                    Tool::Rect => rect_cells(first, self.cursor, false),
-                    Tool::FillRect => rect_cells(first, self.cursor, true),
+                    Tool::Rect => rect_cells(first, self.cursor),
                     _ => Vec::new(),
                 };
                 self.add_to_mark(cells, pick_before)
@@ -687,12 +683,52 @@ impl EditState {
         }
     }
 
+    /// Adds to the mark every unmarked cell connected to the cursor's cell
+    /// by unmarked cells, sharing an edge and bounded by the sprite's edge
+    /// or by a marked cell, as one mark change.
+    ///
+    /// The mark is the boundary: the fill grows over the unmarked cells as
+    /// the bucket tool grows over cells of one colour. Does nothing, and
+    /// records nothing, when the cell under the cursor is marked or the
+    /// sprite has no cell there. It leaves the session's dirty flag alone,
+    /// since it changes no cell.
+    pub fn fill(&mut self) {
+        if !self.cursor_is_in_sprite() || self.mark.contains(&self.cursor) {
+            return;
+        }
+        let cells = self.flood_cells(self.cursor, |position| !self.mark.contains(&position));
+        let before = self.mark.clone();
+        for position in cells {
+            self.mark.insert(position);
+        }
+        if self.mark == before {
+            return;
+        }
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: self.mark.clone(),
+            }],
+        });
+    }
+
     /// The cells connected to `seed` by cells of the same pixel colour,
     /// sharing an edge and bounded by the sprite's edge.
     fn bucket_cells(&self, seed: utul::Position) -> Vec<utul::Position> {
         let Some(colour) = self.pixel_at(seed) else {
             return Vec::new();
         };
+        self.flood_cells(seed, |position| self.pixel_at(position) == Some(colour))
+    }
+
+    /// The cells connected to `seed` by cells that satisfy `belongs`,
+    /// sharing an edge and bounded by the sprite's edge; `seed` is the
+    /// first of them.
+    fn flood_cells(
+        &self,
+        seed: utul::Position,
+        belongs: impl Fn(utul::Position) -> bool,
+    ) -> Vec<utul::Position> {
         let mut seen = Mark::new();
         let mut queue = std::collections::VecDeque::new();
         seen.insert(seed);
@@ -705,7 +741,10 @@ impl EditState {
                     x: position.x + dx,
                     y: position.y + dy,
                 };
-                if !seen.contains(&neighbour) && self.pixel_at(neighbour) == Some(colour) {
+                if !seen.contains(&neighbour)
+                    && self.position_is_in_sprite(neighbour)
+                    && belongs(neighbour)
+                {
                     seen.insert(neighbour);
                     queue.push_back(neighbour);
                 }
@@ -1276,10 +1315,9 @@ fn inside_path(edges: &[(utul::Position, utul::Position)], x: i32, y: i32) -> bo
     crossings % 2 == 1
 }
 
-/// The cells of the rectangle between `from` and `to` (opposite corners),
-/// both corners included: the outline alone, or every cell inside it when
-/// `filled`.
-fn rect_cells(from: utul::Position, to: utul::Position, filled: bool) -> Vec<utul::Position> {
+/// The cells of the outline of the rectangle between `from` and `to`
+/// (opposite corners), both corners included.
+fn rect_cells(from: utul::Position, to: utul::Position) -> Vec<utul::Position> {
     let min_x = from.x.min(to.x);
     let max_x = from.x.max(to.x);
     let min_y = from.y.min(to.y);
@@ -1288,7 +1326,7 @@ fn rect_cells(from: utul::Position, to: utul::Position, filled: bool) -> Vec<utu
     for y in min_y..=max_y {
         for x in min_x..=max_x {
             let edge = x == min_x || x == max_x || y == min_y || y == max_y;
-            if filled || edge {
+            if edge {
                 cells.push(utul::Position { x, y });
             }
         }
