@@ -40,6 +40,11 @@ fn in_scratch<T>(test: impl FnOnce() -> T) -> T {
 const TWO_BY_TWO: &str = r#"[{"utul":"0.1"},
     {"type":"sprite","name":"dot","pixels":["⬛⬜","⬜⬜"]}]"#;
 
+/// A six by six sprite named `grid`, all blank: big enough for a line and a
+/// rectangle to walk across.
+const SIX_BY_SIX: &str = r#"[{"utul":"0.1"},
+    {"type":"sprite","name":"grid","pixels":["⬜⬜⬜⬜⬜⬜","⬜⬜⬜⬜⬜⬜","⬜⬜⬜⬜⬜⬜","⬜⬜⬜⬜⬜⬜","⬜⬜⬜⬜⬜⬜","⬜⬜⬜⬜⬜⬜"]}]"#;
+
 #[test]
 fn the_first_sprite_is_picked_when_no_name_is_given() {
     in_scratch(|| {
@@ -1336,6 +1341,163 @@ fn cancelling_a_pick_drops_it_and_clears_the_mark() {
             records + 1,
             "the dropped mark is recorded"
         );
+    });
+}
+
+#[test]
+fn a_line_marks_the_cells_between_its_two_points() {
+    in_scratch(|| {
+        let path = write("line.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(1, 1));
+        assert_eq!(state.press(), utu::PickOutcome::Nothing);
+        assert!(
+            state.marked().is_empty(),
+            "the first press sets a point only"
+        );
+        state.move_to(position(4, 1));
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(
+            state.marked(),
+            [
+                position(1, 1),
+                position(2, 1),
+                position(3, 1),
+                position(4, 1)
+            ]
+        );
+        assert!(state.pick().is_empty());
+    });
+}
+
+#[test]
+fn a_line_marks_a_column_and_a_diagonal() {
+    in_scratch(|| {
+        let path = write("line_column.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(2, 0));
+        state.press();
+        state.move_to(position(2, 3));
+        state.press();
+        assert_eq!(
+            state.marked(),
+            [
+                position(2, 0),
+                position(2, 1),
+                position(2, 2),
+                position(2, 3)
+            ]
+        );
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(0, 0));
+        state.press();
+        state.move_to(position(3, 3));
+        state.press();
+        for cell in [
+            position(0, 0),
+            position(1, 1),
+            position(2, 2),
+            position(3, 3),
+        ] {
+            assert!(
+                state.marked().contains(&cell),
+                "{cell:?} is on the diagonal"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_line_between_the_same_cell_marks_that_cell() {
+    in_scratch(|| {
+        let path = write("line_one.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(3, 3));
+        state.press();
+        state.press();
+        assert_eq!(state.marked(), [position(3, 3)]);
+    });
+}
+
+#[test]
+fn a_rect_marks_its_outline_and_a_fill_rect_its_interior() {
+    in_scratch(|| {
+        let path = write("rect.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Rect);
+        state.move_to(position(1, 1));
+        state.press();
+        state.move_to(position(3, 3));
+        state.press();
+        let outline = state.marked();
+        assert_eq!(outline.len(), 8);
+        assert!(
+            !outline.contains(&position(2, 2)),
+            "the middle is not outlined"
+        );
+
+        state.cancel();
+        state.switch_tool(utu::Tool::FillRect);
+        state.move_to(position(1, 1));
+        state.press();
+        state.move_to(position(3, 3));
+        state.press();
+        assert_eq!(state.marked().len(), 9);
+        assert!(state.marked().contains(&position(2, 2)));
+    });
+}
+
+#[test]
+fn tools_add_to_the_mark_rather_than_replacing_it() {
+    in_scratch(|| {
+        let path = write("rect_add.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(0, 0));
+        state.press();
+        state.move_to(position(0, 2));
+        state.press();
+        let before = state.undo_len();
+
+        state.switch_tool(utu::Tool::Rect);
+        state.move_to(position(3, 3));
+        state.press();
+        state.move_to(position(4, 4));
+        state.press();
+        assert_eq!(state.undo_len(), before + 1, "one record for the rectangle");
+        assert!(state.marked().contains(&position(0, 0)));
+        assert!(state.marked().contains(&position(3, 3)));
+    });
+}
+
+#[test]
+fn a_pick_of_cells_already_marked_records_nothing() {
+    in_scratch(|| {
+        let path = write("line_already.json", SIX_BY_SIX);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(0, 0));
+        state.press();
+        state.move_to(position(2, 0));
+        state.press();
+        let before = state.undo_len();
+
+        state.switch_tool(utu::Tool::Line);
+        state.move_to(position(0, 0));
+        state.press();
+        state.move_to(position(2, 0));
+        assert_eq!(state.press(), utu::PickOutcome::Nothing);
+        assert_eq!(state.undo_len(), before);
     });
 }
 

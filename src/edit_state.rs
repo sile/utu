@@ -627,10 +627,11 @@ impl EditState {
     ///
     /// The press is the neutral editor's `Enter` and the second half of a
     /// click. With the `Point` tool it toggles the cursor's cell in the mark,
-    /// as `mark` does, and the pick finishes at once. With any other tool it
-    /// adds the cursor's cell to the pick in progress, and the tool's pick
-    /// finishes later, when the later steps of the tools fill this in. A
-    /// press on a sprite with no cell does nothing.
+    /// as `mark` does, and the pick finishes at once. With `Line`, `Rect` and
+    /// `FillRect` the first press sets one point of the pick and the second
+    /// finishes it, adding the cells the tool picks to the mark in one
+    /// change. With `Lasso` and `Bucket` the pick finishes when the later
+    /// steps fill them in. A press on a sprite with no cell does nothing.
     pub fn press(&mut self) -> PickOutcome {
         if !self.cursor_is_in_sprite() {
             return PickOutcome::Missed;
@@ -640,11 +641,47 @@ impl EditState {
                 self.mark();
                 PickOutcome::Picked
             }
-            _ => {
+            Tool::Line | Tool::Rect | Tool::FillRect => {
+                if self.pick.is_empty() {
+                    self.pick.push(self.cursor);
+                    return PickOutcome::Nothing;
+                }
+                let first = self.pick.remove(0);
+                let cells = match self.tool {
+                    Tool::Line => line_cells(first, self.cursor),
+                    Tool::Rect => rect_cells(first, self.cursor, false),
+                    Tool::FillRect => rect_cells(first, self.cursor, true),
+                    _ => Vec::new(),
+                };
+                self.add_to_mark(cells)
+            }
+            Tool::Lasso | Tool::Bucket => {
                 self.pick.push(self.cursor);
                 PickOutcome::Nothing
             }
         }
+    }
+
+    /// Adds `cells` to the mark in one change, recorded as one mark change
+    /// with the mark before and after. Returns `Nothing` when the mark was
+    /// left as it was and `Picked` when the mark grew.
+    fn add_to_mark(&mut self, cells: Vec<utul::Position>) -> PickOutcome {
+        let before = self.mark.clone();
+        for position in cells {
+            if self.position_is_in_sprite(position) {
+                self.mark.insert(position);
+            }
+        }
+        if self.mark == before {
+            return PickOutcome::Nothing;
+        }
+        self.record(Edit {
+            steps: vec![UndoStep::Mark {
+                before,
+                after: self.mark.clone(),
+            }],
+        });
+        PickOutcome::Picked
     }
 
     /// Marks the session as saved: the cells are now what the file holds.
@@ -1044,4 +1081,64 @@ impl EditState {
         self.undo.push_back(edit);
         self.redo.clear();
     }
+}
+
+/// The cells of a line between `from` and `to`, both ends included.
+///
+/// A line marks the cells its path passes through: one cell per step across
+/// the longer span, a step of the shorter span taken where the error grows
+/// past half a cell. The cells are in no particular order; the mark is a
+/// set.
+fn line_cells(from: utul::Position, to: utul::Position) -> Vec<utul::Position> {
+    let dx = (to.x - from.x).abs();
+    let dy = (to.y - from.y).abs();
+    let step_x = i32::signum(to.x - from.x);
+    let step_y = i32::signum(to.y - from.y);
+    let mut cells = Vec::new();
+    let mut x = from.x;
+    let mut y = from.y;
+    if dx >= dy {
+        let mut error = dx / 2;
+        for _ in 0..=dx {
+            cells.push(utul::Position { x, y });
+            error -= dy;
+            if error < 0 {
+                y += step_y;
+                error += dx;
+            }
+            x += step_x;
+        }
+    } else {
+        let mut error = dy / 2;
+        for _ in 0..=dy {
+            cells.push(utul::Position { x, y });
+            error -= dx;
+            if error < 0 {
+                x += step_x;
+                error += dy;
+            }
+            y += step_y;
+        }
+    }
+    cells
+}
+
+/// The cells of the rectangle between `from` and `to` (opposite corners),
+/// both corners included: the outline alone, or every cell inside it when
+/// `filled`.
+fn rect_cells(from: utul::Position, to: utul::Position, filled: bool) -> Vec<utul::Position> {
+    let min_x = from.x.min(to.x);
+    let max_x = from.x.max(to.x);
+    let min_y = from.y.min(to.y);
+    let max_y = from.y.max(to.y);
+    let mut cells = Vec::new();
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let edge = x == min_x || x == max_x || y == min_y || y == max_y;
+            if filled || edge {
+                cells.push(utul::Position { x, y });
+            }
+        }
+    }
+    cells
 }
