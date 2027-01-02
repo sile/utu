@@ -214,6 +214,41 @@ pub enum Mode {
     Transform,
 }
 
+/// The tool the neutral editor picks cells with.
+///
+/// A tool is the means of picking the cells of a mark that the neutral
+/// editor's `Enter` and click use. One tool is active at all times: the
+/// editor starts in [`Tool::Point`], and the keys `0` to `5` switch to
+/// `Point`, `Line`, `Rect`, `FillRect`, `Lasso` and `Bucket` in that order.
+/// A tool exists only in the neutral editor; the transform mode has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tool {
+    /// The cell under the cursor, toggled in the mark.
+    Point,
+    /// A line between two points.
+    Line,
+    /// The outline of a rectangle between two corners.
+    Rect,
+    /// Every cell of a rectangle between two corners.
+    FillRect,
+    /// The cells inside a path walked along by the cursor.
+    Lasso,
+    /// The connected region of the cursor cell's colour.
+    Bucket,
+}
+
+/// What a tool's press did to the pick and the mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickOutcome {
+    /// The press marked no cell: the pick added nothing to the mark (an
+    /// empty pick, a pick of cells already marked, or a lasso of one point).
+    Nothing,
+    /// The press finished the pick and added its cells to the mark.
+    Picked,
+    /// The press did nothing because the sprite has no cell under the cursor.
+    Missed,
+}
+
 /// A session editing one sprite of one document.
 ///
 /// Only the root document is edited: the library is loaded and checked as
@@ -241,6 +276,11 @@ pub struct EditState {
     mark: Mark,
     /// The mode the editor is in; starts neutral.
     mode: Mode,
+    /// The tool the neutral editor picks cells with; starts `Point`.
+    tool: Tool,
+    /// The points the active tool has taken for the pick in progress, in the
+    /// order they were taken. Empty when no pick is in progress.
+    pick: Vec<utul::Position>,
     /// The edits made so far, oldest first; the newest is at the back.
     undo: VecDeque<Edit>,
     /// The edits undone and not yet redone, most recently undone at the
@@ -298,6 +338,8 @@ impl EditState {
             legend_visible: true,
             mark: Mark::new(),
             mode: Mode::Neutral,
+            tool: Tool::Point,
+            pick: Vec::new(),
             undo: VecDeque::new(),
             redo: Vec::new(),
         })
@@ -389,6 +431,17 @@ impl EditState {
     /// The mode the editor is in.
     pub fn mode(&self) -> Mode {
         self.mode
+    }
+
+    /// The tool the neutral editor picks cells with.
+    pub fn tool(&self) -> Tool {
+        self.tool
+    }
+
+    /// The points the active tool has taken for the pick in progress, in
+    /// the order they were taken; empty when no pick is in progress.
+    pub fn pick(&self) -> &[utul::Position] {
+        &self.pick
     }
 
     /// Moves the mark by `offset`, as one edit in the undo history.
@@ -551,6 +604,46 @@ impl EditState {
                 }
             }
             Mode::Transform => self.mode = Mode::Neutral,
+        }
+    }
+
+    /// Switches the neutral editor's active tool to `tool`, and returns
+    /// whether a pick in progress was dropped.
+    ///
+    /// A pick's points belong to the tool that took them, so switching while
+    /// one is in progress drops them and leaves the mark as it was; the
+    /// switch records nothing. Switching to the tool that is already active
+    /// keeps the pick in progress.
+    pub fn switch_tool(&mut self, tool: Tool) -> bool {
+        if tool == self.tool {
+            return false;
+        }
+        self.tool = tool;
+        !std::mem::take(&mut self.pick).is_empty()
+    }
+
+    /// Takes the tool's press at the cell under the cursor, and returns
+    /// what it did to the pick and the mark.
+    ///
+    /// The press is the neutral editor's `Enter` and the second half of a
+    /// click. With the `Point` tool it toggles the cursor's cell in the mark,
+    /// as `mark` does, and the pick finishes at once. With any other tool it
+    /// adds the cursor's cell to the pick in progress, and the tool's pick
+    /// finishes later, when the later steps of the tools fill this in. A
+    /// press on a sprite with no cell does nothing.
+    pub fn press(&mut self) -> PickOutcome {
+        if !self.cursor_is_in_sprite() {
+            return PickOutcome::Missed;
+        }
+        match self.tool {
+            Tool::Point => {
+                self.mark();
+                PickOutcome::Picked
+            }
+            _ => {
+                self.pick.push(self.cursor);
+                PickOutcome::Nothing
+            }
         }
     }
 
@@ -805,14 +898,16 @@ impl EditState {
         }
     }
 
-    /// Drops what is pending: the mark and the transform mode. The dropped
-    /// mark is recorded, so `undo` puts it back. Does nothing, and records
-    /// nothing, when the mark is empty and the editor is neutral. Leaves the
-    /// session's dirty flag alone, since it changes no cell.
-    pub fn cancel(&mut self) {
+    /// Drops what is pending: the pick in progress, the mark and the
+    /// transform mode, and returns whether it dropped the pick in progress.
+    /// The dropped mark is recorded, so `undo` puts it back. Does nothing,
+    /// and records nothing, when nothing is pending. Leaves the session's
+    /// dirty flag alone, since it changes no cell.
+    pub fn cancel(&mut self) -> bool {
         self.mode = Mode::Neutral;
+        let dropped = !std::mem::take(&mut self.pick).is_empty();
         if self.mark.is_empty() {
-            return;
+            return dropped;
         }
         let before = self.mark.clone();
         self.mark.clear();
@@ -822,6 +917,7 @@ impl EditState {
                 after: Mark::new(),
             }],
         });
+        dropped
     }
 
     /// Undoes the newest edit: puts the cells and the mark it changed back

@@ -18,11 +18,11 @@ mod terminal;
 
 pub use document::format;
 pub use edit_action::{
-    EditAction, NeutralAction, TransformAction, action_for_input, apply_action,
+    EditAction, EditReport, NeutralAction, TransformAction, action_for_input, apply_action,
     transform_action_for_input,
 };
 pub use edit_render::EditScreen;
-pub use edit_state::{EditState, EditStateError, Mode};
+pub use edit_state::{EditState, EditStateError, Mode, PickOutcome, Tool};
 pub use frame::{DrawError, DrawableItem};
 pub use load::{LoadError, load};
 pub use png::{PngError, encode as encode_png};

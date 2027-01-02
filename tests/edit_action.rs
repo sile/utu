@@ -136,7 +136,7 @@ fn u_undoes_and_ctrl_u_redoes() {
 fn enter_marks_x_cuts_c_copies_y_pastes_and_ctrl_g_cancels() {
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Enter)),
-        Some(EditAction::Neutral(NeutralAction::Mark))
+        Some(EditAction::Neutral(NeutralAction::Press))
     );
     assert_eq!(
         utu::action_for_input(&key(KeyCode::Char('x'))),
@@ -545,5 +545,137 @@ fn applying_toggle_legend_flips_the_legend_back_and_forth() {
 
         utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::ToggleLegend));
         assert!(state.is_legend_visible());
+    });
+}
+
+#[test]
+fn the_digit_keys_switch_the_tool() {
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('0'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::Point
+        )))
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('1'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::Line
+        )))
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('2'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::Rect
+        )))
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('3'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::FillRect
+        )))
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('4'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::Lasso
+        )))
+    );
+    assert_eq!(
+        utu::action_for_input(&key(KeyCode::Char('5'))),
+        Some(EditAction::Neutral(NeutralAction::SwitchTool(
+            utu::Tool::Bucket
+        )))
+    );
+}
+
+#[test]
+fn the_transform_mode_does_not_bind_the_tool_keys() {
+    for c in ['0', '1', '2', '3', '4', '5'] {
+        assert_eq!(
+            utu::transform_action_for_input(&key(KeyCode::Char(c))),
+            None,
+            "the transform mode does not bind `{c}`"
+        );
+    }
+}
+
+#[test]
+fn applying_switch_tool_switches_the_tool_and_reports_a_dropped_pick() {
+    in_scratch(|| {
+        let path = write("switch_tool.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        let report = utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::SwitchTool(utu::Tool::Line)),
+        );
+        assert_eq!(report, None);
+        assert_eq!(state.tool(), utu::Tool::Line);
+
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Press));
+        assert_eq!(state.pick(), &[utul::Position::ORIGIN]);
+
+        let report = utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::SwitchTool(utu::Tool::Rect)),
+        );
+        assert_eq!(report, Some(utu::EditReport::PickDropped));
+        assert!(state.pick().is_empty());
+        assert_eq!(state.tool(), utu::Tool::Rect);
+    });
+}
+
+#[test]
+fn a_press_with_a_tool_that_has_no_points_yet_says_nothing_was_picked() {
+    in_scratch(|| {
+        let path = write("press_nothing.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::SwitchTool(utu::Tool::Line)),
+        );
+        let report = utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Press));
+        assert_eq!(report, Some(utu::EditReport::NothingPicked));
+        assert_eq!(state.pick(), &[utul::Position::ORIGIN]);
+    });
+}
+
+#[test]
+fn cancelling_a_pick_reports_the_drop_and_clears_the_mark() {
+    in_scratch(|| {
+        let path = write("cancel_pick.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Mark));
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::SwitchTool(utu::Tool::Line)),
+        );
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Press));
+
+        let report = utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Cancel));
+        assert_eq!(report, Some(utu::EditReport::PickDropped));
+        assert!(state.pick().is_empty());
+        assert!(state.marked().is_empty());
+    });
+}
+
+#[test]
+fn a_click_moves_the_cursor_and_presses_the_tool_there() {
+    in_scratch(|| {
+        let path = write("click_press.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        // A click is the cursor move to the cell and the tool's press there.
+        let cell = utul::Position { x: 1, y: 1 };
+        utu::apply_action(
+            &mut state,
+            EditAction::Neutral(NeutralAction::CursorTo(cell)),
+        );
+        utu::apply_action(&mut state, EditAction::Neutral(NeutralAction::Press));
+
+        assert_eq!(state.cursor(), cell);
+        assert_eq!(state.marked(), [cell]);
     });
 }

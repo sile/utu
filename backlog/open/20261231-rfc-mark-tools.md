@@ -101,7 +101,7 @@ A tool adds the cells it picks to the mark:
   same pixel colour, the cursor's cell included; connected means sharing
   an edge, not only a corner.
 
-While the user is setting a tool's points the selected cells are not yet
+While the user is setting a tool's points the picked cells are not yet
 in the mark, and `Cancel` drops the points taken so far and leaves the
 mark as it was before the pick started. When the pick finishes, its cells
 are added to the mark in one change, recorded in the undo history as one

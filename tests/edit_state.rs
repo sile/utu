@@ -1266,3 +1266,90 @@ fn opening_a_document_that_does_not_check_fails_before_editing() {
         assert!(error.to_string().contains("ghost"), "error: {error}");
     });
 }
+
+#[test]
+fn the_default_tool_is_point_and_switching_changes_the_tool() {
+    in_scratch(|| {
+        let path = write("tool_switch.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        assert_eq!(state.tool(), utu::Tool::Point);
+        assert!(state.pick().is_empty());
+
+        assert!(!state.switch_tool(utu::Tool::Line));
+        assert_eq!(state.tool(), utu::Tool::Line);
+
+        for tool in [
+            utu::Tool::Point,
+            utu::Tool::Rect,
+            utu::Tool::FillRect,
+            utu::Tool::Lasso,
+            utu::Tool::Bucket,
+        ] {
+            state.switch_tool(tool);
+            assert_eq!(state.tool(), tool);
+        }
+    });
+}
+
+#[test]
+fn switching_the_tool_mid_pick_drops_the_pick_and_records_nothing() {
+    in_scratch(|| {
+        let path = write("tool_mid_pick.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        assert!(!state.switch_tool(utu::Tool::Line));
+        assert_eq!(state.press(), utu::PickOutcome::Nothing);
+        assert_eq!(state.pick(), &[position(0, 0)]);
+        assert!(state.marked().is_empty());
+        let records = state.undo_len();
+
+        // Switching to the tool that is already active keeps the pick.
+        assert!(!state.switch_tool(utu::Tool::Line));
+        assert_eq!(state.pick(), &[position(0, 0)]);
+
+        assert!(state.switch_tool(utu::Tool::Rect));
+        assert!(state.pick().is_empty());
+        assert_eq!(state.undo_len(), records);
+        assert!(state.marked().is_empty());
+        assert!(!state.is_dirty());
+    });
+}
+
+#[test]
+fn cancelling_a_pick_drops_it_and_clears_the_mark() {
+    in_scratch(|| {
+        let path = write("pick_cancel.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        state.mark();
+        state.switch_tool(utu::Tool::Line);
+        state.press();
+        assert_eq!(state.pick(), &[position(0, 0)]);
+        let records = state.undo_len();
+
+        assert!(state.cancel());
+        assert!(state.pick().is_empty());
+        assert!(state.marked().is_empty(), "cancel drops the mark too");
+        assert_eq!(
+            state.undo_len(),
+            records + 1,
+            "the dropped mark is recorded"
+        );
+    });
+}
+
+#[test]
+fn a_point_press_marks_and_unmarks_the_cursor_cell() {
+    in_scratch(|| {
+        let path = write("point_press.json", TWO_BY_TWO);
+        let mut state = utu::EditState::open(&path, None).expect("the document has a sprite");
+
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert_eq!(state.marked(), [position(0, 0)]);
+        assert!(state.pick().is_empty(), "a point pick finishes at once");
+
+        assert_eq!(state.press(), utu::PickOutcome::Picked);
+        assert!(state.marked().is_empty());
+    });
+}

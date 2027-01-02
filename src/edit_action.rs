@@ -10,7 +10,7 @@
 //! [`TransformAction`]; each mode's binding table is its own, so a key the
 //! mode does not bind does nothing there.
 
-use crate::edit_state::EditState;
+use crate::edit_state::{EditState, PickOutcome, Tool};
 
 /// One thing the user asked the neutral editor to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +32,11 @@ pub enum NeutralAction {
     Blank,
     /// Toggle the cell under the cursor in the mark.
     Mark,
+    /// Switch the neutral editor's active tool.
+    SwitchTool(Tool),
+    /// The active tool's press at the cell under the cursor: `Enter` and
+    /// the second half of a click.
+    Press,
     /// Blank every marked cell and leave the ink cells as the mark.
     Cut,
     /// Lift the ink cells into the mark without changing any cell.
@@ -105,11 +110,12 @@ pub enum EditAction {
 ///
 /// The arrows and the plain letters `p` (up), `n` (down), `b` (left), `f`
 /// (right) move the cursor; `Space` writes ink and `Backspace` writes a
-/// blank cell; `Enter` marks the cell under the cursor, `x` cuts, `c`
-/// copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g` cancels;
-/// `Tab` enters the transform mode; `s` saves; `Esc` toggles the legend;
-/// `Ctrl-C` quits, and no other key does. Mouse input does nothing either,
-/// which `app.rs` resolves by position instead.
+/// blank cell; `Enter` is the active tool's press, `0` to `5` switch the
+/// tool (`Point`, `Line`, `Rect`, `FillRect`, `Lasso`, `Bucket`); `x` cuts,
+/// `c` copies and `y` pastes; `u` undoes and `Ctrl-u` redoes; `Ctrl-g`
+/// cancels; `Tab` enters the transform mode; `s` saves; `Esc` toggles the
+/// legend; `Ctrl-C` quits, and no other key does. Mouse input does nothing
+/// either, which `app.rs` resolves by position instead.
 pub fn action_for_input(input: &tuinix::Input) -> Option<EditAction> {
     neutral_action_for_input(input).map(EditAction::Neutral)
 }
@@ -152,7 +158,13 @@ fn neutral_action_for_input(input: &tuinix::Input) -> Option<NeutralAction> {
         tuinix::KeyCode::Char('f') => Some(NeutralAction::MoveRight),
         tuinix::KeyCode::Char(' ') => Some(NeutralAction::Ink),
         tuinix::KeyCode::Backspace => Some(NeutralAction::Blank),
-        tuinix::KeyCode::Enter => Some(NeutralAction::Mark),
+        tuinix::KeyCode::Enter => Some(NeutralAction::Press),
+        tuinix::KeyCode::Char('0') => Some(NeutralAction::SwitchTool(Tool::Point)),
+        tuinix::KeyCode::Char('1') => Some(NeutralAction::SwitchTool(Tool::Line)),
+        tuinix::KeyCode::Char('2') => Some(NeutralAction::SwitchTool(Tool::Rect)),
+        tuinix::KeyCode::Char('3') => Some(NeutralAction::SwitchTool(Tool::FillRect)),
+        tuinix::KeyCode::Char('4') => Some(NeutralAction::SwitchTool(Tool::Lasso)),
+        tuinix::KeyCode::Char('5') => Some(NeutralAction::SwitchTool(Tool::Bucket)),
         tuinix::KeyCode::Char('x') => Some(NeutralAction::Cut),
         tuinix::KeyCode::Char('c') => Some(NeutralAction::Copy),
         tuinix::KeyCode::Char('y') => Some(NeutralAction::Paste),
@@ -198,10 +210,25 @@ fn transform_action(input: &tuinix::Input) -> Option<TransformAction> {
     }
 }
 
-/// Applies `action` to `state`: the moves, the writes, the mark's actions
-/// and undo and redo change the state, while `Save` and `CtrlC` need the
-/// terminal or the file and are left to `app.rs`.
-pub fn apply_action(state: &mut EditState, action: EditAction) {
+/// What an action did that the message line reports.
+///
+/// Most actions leave no report: the message line keeps whatever it showed.
+/// A report is something the user's key did that may need saying, such as a
+/// pick that added no cell; `app.rs` turns it into the message line's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditReport {
+    /// A tool's press marked no cell.
+    NothingPicked,
+    /// A tool switch or a cancel dropped the pick in progress.
+    PickDropped,
+}
+
+/// Applies `action` to `state` and says what the action did that the message
+/// line should report, or `None` when it has nothing to say. The moves, the
+/// writes, the mark's actions and undo and redo change the state, while
+/// `Save` and `CtrlC` need the terminal or the file and are left to
+/// `app.rs`.
+pub fn apply_action(state: &mut EditState, action: EditAction) -> Option<EditReport> {
     match action {
         EditAction::Neutral(action) => apply_neutral_action(state, action),
         EditAction::Transform(action) => apply_transform_action(state, action),
@@ -210,7 +237,7 @@ pub fn apply_action(state: &mut EditState, action: EditAction) {
 
 /// Applies a neutral editor's action to `state`. `Save` and `CtrlC` are left
 /// to `app.rs`, so they change nothing here.
-fn apply_neutral_action(state: &mut EditState, action: NeutralAction) {
+fn apply_neutral_action(state: &mut EditState, action: NeutralAction) -> Option<EditReport> {
     match action {
         NeutralAction::MoveLeft => state.move_left(),
         NeutralAction::MoveRight => state.move_right(),
@@ -219,22 +246,42 @@ fn apply_neutral_action(state: &mut EditState, action: NeutralAction) {
         NeutralAction::CursorTo(position) => state.move_to(position),
         NeutralAction::Ink => state.ink(),
         NeutralAction::Blank => state.blank(),
-        NeutralAction::Mark => state.mark(),
+        NeutralAction::Mark => return report_pick(state.press()),
+        NeutralAction::SwitchTool(tool) => {
+            if state.switch_tool(tool) {
+                return Some(EditReport::PickDropped);
+            }
+        }
+        NeutralAction::Press => return report_pick(state.press()),
         NeutralAction::Cut => state.cut(),
         NeutralAction::Copy => state.copy(),
         NeutralAction::Paste => state.paste(),
-        NeutralAction::Cancel => state.cancel(),
+        NeutralAction::Cancel => {
+            if state.cancel() {
+                return Some(EditReport::PickDropped);
+            }
+        }
         NeutralAction::TransformToggle => state.toggle_transform(),
         NeutralAction::Undo => state.undo(),
         NeutralAction::Redo => state.redo(),
         NeutralAction::ToggleLegend => state.toggle_legend(),
         NeutralAction::Save | NeutralAction::CtrlC => {}
     }
+    None
+}
+
+/// Turns a tool's pick outcome into the report the message line shows, or
+/// `None` when the press has nothing to say.
+fn report_pick(outcome: PickOutcome) -> Option<EditReport> {
+    match outcome {
+        PickOutcome::Nothing => Some(EditReport::NothingPicked),
+        PickOutcome::Picked | PickOutcome::Missed => None,
+    }
 }
 
 /// Applies a transform mode's action to `state`. `CtrlC` is left to `app.rs`,
 /// so it changes nothing here.
-fn apply_transform_action(state: &mut EditState, action: TransformAction) {
+fn apply_transform_action(state: &mut EditState, action: TransformAction) -> Option<EditReport> {
     match action {
         TransformAction::MoveLeft => state.move_by(utul::Position { x: -1, y: 0 }),
         TransformAction::MoveRight => state.move_by(utul::Position { x: 1, y: 0 }),
@@ -244,9 +291,14 @@ fn apply_transform_action(state: &mut EditState, action: TransformAction) {
         TransformAction::FlipVertical => state.flip(false),
         TransformAction::Rotate => state.rotate(),
         TransformAction::TransformToggle => state.toggle_transform(),
-        TransformAction::Cancel => state.cancel(),
+        TransformAction::Cancel => {
+            if state.cancel() {
+                return Some(EditReport::PickDropped);
+            }
+        }
         TransformAction::Undo => state.undo(),
         TransformAction::Redo => state.redo(),
         TransformAction::CtrlC => {}
     }
+    None
 }

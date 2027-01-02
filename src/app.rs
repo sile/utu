@@ -194,16 +194,20 @@ impl App {
                 self.message = Some(history_message(&self.state, "redo"));
             }
             action => {
-                utu::apply_action(&mut self.state, action);
-                self.message = None;
+                let report = utu::apply_action(&mut self.state, action);
+                self.message = report.map(report_message);
             }
         }
     }
 
     /// Carries out a mouse event: a left press inside the canvas is turned
-    /// into a cell of the sprite and the cursor moves there. Other buttons,
-    /// the wheel, clicks outside the canvas and drags are ignored without a
-    /// message, so a stray click cannot bury the message line.
+    /// into a cell of the sprite, the cursor moves there and the neutral
+    /// editor presses the tool there. Other buttons, the wheel, clicks
+    /// outside the canvas and drags are ignored without a message, so a stray
+    /// click cannot bury the message line.
+    ///
+    /// In the transform mode there is no tool: the click is the cursor move
+    /// and with it the mark's move, as the mode's click is.
     fn handle_mouse(&mut self, mouse: tuinix::MouseInput) {
         if mouse.kind != tuinix::MouseInputKind::LeftPress {
             return;
@@ -214,7 +218,14 @@ impl App {
                 &mut self.state,
                 utu::EditAction::Neutral(utu::NeutralAction::CursorTo(cell)),
             );
-            self.message = None;
+            let report = match self.state.mode() {
+                utu::Mode::Neutral => utu::apply_action(
+                    &mut self.state,
+                    utu::EditAction::Neutral(utu::NeutralAction::Press),
+                ),
+                utu::Mode::Transform => None,
+            };
+            self.message = report.map(report_message);
         }
     }
 
@@ -256,6 +267,14 @@ impl App {
         self.driver.flush()?;
         self.prev_frame = Some(frame);
         Ok(())
+    }
+}
+
+/// The message an edit report puts on the message line.
+fn report_message(report: utu::EditReport) -> String {
+    match report {
+        utu::EditReport::NothingPicked => "nothing picked".to_owned(),
+        utu::EditReport::PickDropped => "pick dropped".to_owned(),
     }
 }
 
